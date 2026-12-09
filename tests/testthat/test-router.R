@@ -312,7 +312,7 @@ test_that("a router mounted in two places answers at both", {
   )
 
   # compiling does not touch the router's own routes
-  own <- status$.__enclos_env__$private$.routes[[1]]$route
+  own <- status$.__enclos_env__$private$.routes[[1]]
   expect_null(own$pattern)
 
   stop_all()
@@ -441,6 +441,89 @@ test_that("a parameter middleware receives the validated value", {
   resp <- private$.call(mockRequest(path = "/items/abc")$body)
   expect_equal(resp$status, 400L)
   expect_null(seen)
+
+  stop_all()
+})
+
+test_that("an app prints as a tree of its routers, routes and middleware", {
+  auth <- function(req, res) NULL
+  limit <- function(req, res) NULL
+  handler <- function(req, res) res$send("ok")
+
+  posts <- Router$new("/posts")
+  posts$delete("/:post", handler, middleware = list(auth, limit))
+
+  users <- Router$new("/users")
+  users$use(auth)
+  users$param("id", function(req, res, value, name) NULL)
+  users$get("/:id", handler, docs = openapi_docs(summary = "Get a user"))
+  users$post(
+    "/",
+    handler,
+    middleware = limit,
+    error = function(req, res, error) NULL
+  )
+  users$use(posts)
+
+  app <- Ambiorix$new()
+  app$use(list(limit, auth))
+  app$all("/", handler)
+  app$static("assets", "static")
+  app$receive("hello", function(msg, ws) NULL)
+  app$use(users)
+  app$use(Router$new("/empty"))
+
+  expect_snapshot(app)
+  expect_snapshot(users)
+
+  # a router on its own knows nothing of where it is mounted
+  expect_snapshot(posts)
+
+  stop_all()
+})
+
+test_that("a static path prints with one leading slash, however it was given", {
+  app <- Ambiorix$new()
+  app$static("public", "/")
+  app$static("assets", "/static")
+  app$static("www", "files")
+
+  lines <- cli::ansi_strip(app$format())
+  expect_match(lines[[2]], "static   /  ", fixed = TRUE)
+  expect_match(lines[[3]], "static   /static  ", fixed = TRUE)
+  expect_match(lines[[4]], "static   /files  ", fixed = TRUE)
+
+  stop_all()
+})
+
+test_that("a middleware is labelled by the expression it was registered with", {
+  auth <- function(req, res) NULL
+  mws <- list(auth, auth)
+  cors <- function(origin) function(req, res) NULL
+
+  app <- Ambiorix$new()
+  app$use(auth)
+  app$use(cors("*"))
+  app$use(mws)
+  app$use(function(req, res) NULL)
+
+  labels <- vapply(
+    app$get_middleware(),
+    function(fn) cli::ansi_strip(format(fn)),
+    character(1)
+  )
+  expect_equal(labels[1:4], c("auth", "cors(\"*\")", "mws[[1]]", "mws[[2]]"))
+  expect_match(labels[[5]], "^<anonymous>")
+
+  # followed by where it was written, when R kept the source reference
+  fn <- eval(parse(text = "function(req, res) NULL", keep.source = TRUE))
+  expect_equal(
+    cli::ansi_strip(format(as_middleware(fn))),
+    "<anonymous> <text>:1"
+  )
+
+  # still the function it was
+  expect_true(is.function(app$get_middleware()[[1]]))
 
   stop_all()
 })

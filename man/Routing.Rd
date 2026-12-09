@@ -200,6 +200,7 @@ Ambiorix. See \link{routing-http-methods}.}
     \item \href{#method-Routing-set_error}{\code{Routing$set_error()}}
     \item \href{#method-Routing-param}{\code{Routing$param()}}
     \item \href{#method-Routing-receive}{\code{Routing$receive()}}
+    \item \href{#method-Routing-format}{\code{Routing$format()}}
     \item \href{#method-Routing-print}{\code{Routing$print()}}
     \item \href{#method-Routing-engine}{\code{Routing$engine()}}
     \item \href{#method-Routing-use}{\code{Routing$use()}}
@@ -405,6 +406,47 @@ if(interactive())
 }
 
 \if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-Routing-format"></a>}}
+\if{latex}{\out{\hypertarget{method-Routing-format}{}}}
+\subsection{\code{Routing$format()}}{
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{Routing$format(parent = "", align = TRUE)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{parent}}{String /// Optional. \cr
+Parent path. \cr
+Defaults to \code{""}.}
+      \item{\code{align}}{Logical /// Optional. \cr
+Whether to start the notes of every line at one
+column. \code{FALSE} leaves a tab before them, for a
+router formatted as part of the tree it is mounted
+on. \cr
+Defaults to \code{TRUE}.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Details}{
+    Format as a tree: the middleware, the parameter middleware,
+the static directories, the routes, the websocket receivers, then the
+mounted routers, each a tree of its own.
+
+Paths are full paths, the basepaths of the routers above included;
+the part a route takes from its router is dimmed. The notes of a
+line start at one column: a route's own middleware in brackets,
+\code{docs} when it is documented and \verb{error handler} when it has its
+own, the directory of a static path, and \verb{no routes} for a router
+without any.
+  }
+  \subsection{Returns}{
+    A character vector, one line each.
+  }
+}
+
+\if{html}{\out{<hr>}}
 \if{html}{\out{<a id="method-Routing-print"></a>}}
 \if{latex}{\out{\hypertarget{method-Routing-print}{}}}
 \subsection{\code{Routing$print()}}{
@@ -414,7 +456,9 @@ if(interactive())
     \if{html}{\out{</div>}}
   }
   \subsection{Details}{
-    Print
+    Print as a tree, see \code{format()}, under a line with the
+number of routes and middleware, those of the mounted routers
+included.
   }
 }
 

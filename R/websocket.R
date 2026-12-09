@@ -25,6 +25,9 @@ WebsocketHandler <- R6::R6Class(
 
       private$.name == message$name
     },
+    format = function() {
+      private$.name
+    },
     print = function() {
       foo <- paste0(deparse(private$.fun), collapse = "\n")
       cli::cli_alert_info("receive: {.code receive(message, ws)}")
