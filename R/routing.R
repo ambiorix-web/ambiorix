@@ -423,82 +423,7 @@ Routing <- R6::R6Class(
     #' }
     use = function(use) {
       assert_that(not_missing(use))
-
-      # recurse through items
-      if (is.list(use)) {
-        for (i in seq_along(use)) {
-          self$use(use[[i]])
-        }
-      }
-
-      # mount router
-      if (inherits(use, "Router")) {
-        private$.routers <- append(private$.routers, use)
-      }
-
-      if (is_renderer_obj(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_renderer_obj(use)) {
-        .Deprecated(
-          "engine",
-          package = "ambiorix",
-          msg = "Use `engine` instead of `use` for custom renderers."
-        )
-        .globals$renderer <- use
-        return(invisible(self))
-      }
-
-      if (is_cookie_parser(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie parser to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_path_to_pattern(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass path to pattern converter to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_cookie_parser(use)) {
-        .globals$cookieParser <- use
-        return(invisible(self))
-      }
-
-      if (is_path_to_pattern(use)) {
-        .globals$pathToPattern <- use
-        return(invisible(self))
-      }
-
-      if (is_cookie_preprocessor(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_cookie_preprocessor(use)) {
-        .globals$cookiePreprocessors <- append(
-          .globals$cookiePreprocessors,
-          use
-        )
-        return(invisible(self))
-      }
-
-      # pass middleware
-      if (is.function(use)) {
-        assert_that(is_handler(use))
-        private$.middleware <- append(private$.middleware, use)
-        return(invisible(self))
-      }
-
+      private$.use(use, substitute(use))
       invisible(self)
     },
     #' @details Get the routes, compiled from their full path: the
@@ -718,6 +643,88 @@ Routing <- R6::R6Class(
       on_invalid(request, res, details) %response%
         openapi_invalid_response(request, res, details)
     },
+    # `expr` is the expression `use` was passed as: it labels a middleware
+    .use = function(use, expr) {
+      # recurse through items
+      if (is.list(use)) {
+        for (i in seq_along(use)) {
+          private$.use(use[[i]], list_item_expr(expr, i))
+        }
+      }
+
+      # mount router
+      if (inherits(use, "Router")) {
+        private$.routers <- append(private$.routers, use)
+      }
+
+      if (is_renderer_obj(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_renderer_obj(use)) {
+        .Deprecated(
+          "engine",
+          package = "ambiorix",
+          msg = "Use `engine` instead of `use` for custom renderers."
+        )
+        .globals$renderer <- use
+        return(invisible(self))
+      }
+
+      if (is_cookie_parser(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass cookie parser to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_path_to_pattern(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass path to pattern converter to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_cookie_parser(use)) {
+        .globals$cookieParser <- use
+        return(invisible(self))
+      }
+
+      if (is_path_to_pattern(use)) {
+        .globals$pathToPattern <- use
+        return(invisible(self))
+      }
+
+      if (is_cookie_preprocessor(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_cookie_preprocessor(use)) {
+        .globals$cookiePreprocessors <- append(
+          .globals$cookiePreprocessors,
+          use
+        )
+        return(invisible(self))
+      }
+
+      # pass middleware
+      if (is.function(use)) {
+        assert_that(is_handler(use))
+        private$.middleware <- append(
+          private$.middleware,
+          list(as_middleware(use, expr))
+        )
+        return(invisible(self))
+      }
+
+      invisible(self)
+    },
     .register_http_methods = function() {
       http_methods <- list(
         get = "GET",
@@ -743,8 +750,11 @@ Routing <- R6::R6Class(
             assert_that(is_handler(handler))
             assert_that(is.null(docs) || is_openapi_docs(docs))
 
+            expr <- substitute(middleware)
+
             if (is.function(middleware)) {
               middleware <- list(middleware)
+              expr <- call("list", expr)
             }
             assert_that(
               is.list(middleware) || is.null(middleware),
@@ -768,7 +778,12 @@ Routing <- R6::R6Class(
               method = value,
               handler = handler,
               error = error,
-              middleware = middleware,
+              middleware = lapply(
+                seq_along(middleware),
+                function(i) {
+                  as_middleware(middleware[[i]], list_item_expr(expr, i))
+                }
+              ),
               docs = docs
             )
             private$.routes <- append(private$.routes, list(route))

@@ -444,3 +444,35 @@ test_that("a parameter middleware receives the validated value", {
 
   stop_all()
 })
+
+test_that("a middleware is labelled by the expression it was registered with", {
+  auth <- function(req, res) NULL
+  mws <- list(auth, auth)
+  cors <- function(origin) function(req, res) NULL
+
+  app <- Ambiorix$new()
+  app$use(auth)
+  app$use(cors("*"))
+  app$use(mws)
+  app$use(function(req, res) NULL)
+
+  labels <- vapply(
+    app$get_middleware(),
+    function(fn) cli::ansi_strip(format(fn)),
+    character(1)
+  )
+  expect_equal(labels[1:4], c("auth", "cors(\"*\")", "mws[[1]]", "mws[[2]]"))
+  expect_match(labels[[5]], "^<anonymous>")
+
+  # followed by where it was written, when R kept the source reference
+  fn <- eval(parse(text = "function(req, res) NULL", keep.source = TRUE))
+  expect_equal(
+    cli::ansi_strip(format(as_middleware(fn))),
+    "<anonymous> <text>:1"
+  )
+
+  # still the function it was
+  expect_true(is.function(app$get_middleware()[[1]]))
+
+  stop_all()
+})
