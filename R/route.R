@@ -7,8 +7,26 @@ Route <- R6::R6Class(
     params = NULL,
     basepath = NULL,
     full_path = NULL,
-    initialize = function(path) {
+    method = NULL,
+    handler = NULL,
+    error = NULL,
+    middleware = NULL,
+    docs = NULL,
+    initialize = function(
+      path,
+      method = NULL,
+      handler = NULL,
+      error = NULL,
+      middleware = NULL,
+      docs = NULL
+    ) {
       assert_that(not_missing(path))
+
+      self$method <- method
+      self$handler <- handler
+      self$error <- error
+      self$middleware <- middleware
+      self$docs <- docs
 
       # remove query
       self$path <- gsub(

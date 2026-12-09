@@ -134,8 +134,8 @@ test_that("openapi docs routes are not shadowed by dynamic routes", {
   # docs routes themselves, not the dynamic /:page route
   first_match <- function(path) {
     for (route in private$.compiled$routes) {
-      if (grepl(route$route$pattern, path)) {
-        return(route$path)
+      if (grepl(route$pattern, path)) {
+        return(route$full_path)
       }
     }
     NULL
@@ -298,7 +298,7 @@ test_that("a second start() compiles the same tree", {
 
   paths <- vapply(
     X = second$routes,
-    FUN = function(route) paste0(route$route$basepath, route$path),
+    FUN = function(route) route$full_path,
     FUN.VALUE = character(1)
   )
   expect_true("/api/x" %in% paths)

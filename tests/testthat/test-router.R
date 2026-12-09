@@ -312,7 +312,7 @@ test_that("a router mounted in two places answers at both", {
   )
 
   # compiling does not touch the router's own routes
-  own <- status$.__enclos_env__$private$.routes[[1]]$route
+  own <- status$.__enclos_env__$private$.routes[[1]]
   expect_null(own$pattern)
 
   stop_all()

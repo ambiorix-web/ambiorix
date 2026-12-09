@@ -762,7 +762,7 @@ Ambiorix <- R6::R6Class(
       # compared as requests are matched: `/docs/` is `/docs`
       existing_paths <- vapply(
         X = super$get_routes(),
-        FUN = function(route) route$route$full_path,
+        FUN = function(route) route$full_path,
         FUN.VALUE = character(1)
       )
       taken <- normalise_path(

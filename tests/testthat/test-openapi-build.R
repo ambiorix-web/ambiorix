@@ -149,7 +149,7 @@ test_that("named schemas nested in composition keywords are hoisted", {
 
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "GET",
       docs = openapi_docs(responses = list(openapi_response(200, "x", schema)))
     )
@@ -162,7 +162,7 @@ test_that("named schemas nested in composition keywords are hoisted", {
 test_that("two different schemas sharing a name is an error", {
   mk <- function(path, schema) {
     list(
-      route = list(full_path = path),
+      full_path = path,
       method = "GET",
       docs = openapi_docs(
         responses = list(openapi_response(200, "ok", schema))
@@ -188,7 +188,7 @@ test_that("two different schemas sharing a name is an error", {
 test_that("references to undefined schemas are an error", {
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "GET",
       docs = openapi_docs(
         responses = list(
@@ -204,7 +204,7 @@ test_that("references to undefined schemas are an error", {
 test_that("an empty schema can be named and referenced", {
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "POST",
       docs = openapi_docs(
         request_body = openapi_request_body(
@@ -239,7 +239,7 @@ test_that("an empty schema can be named and referenced", {
 test_that("an undefined schema inside `not` is caught at build", {
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "POST",
       docs = openapi_docs(
         request_body = openapi_request_body(
@@ -268,7 +268,7 @@ test_that("a recursive schema can be expressed with a bare reference", {
 
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "GET",
       docs = openapi_docs(responses = list(openapi_response(200, "ok", task)))
     )
@@ -284,7 +284,7 @@ test_that("a recursive schema can be expressed with a bare reference", {
 test_that("document level fields render", {
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "GET",
       docs = openapi_docs(
         security = "bearerAuth",
@@ -385,7 +385,7 @@ test_that("a security shape that is not a requirement is an error", {
 test_that("a security requirement must name declared schemes", {
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "GET",
       docs = openapi_docs(security = list(oauth = "read"))
     )
@@ -495,7 +495,7 @@ test_that("build_openapi expands all() across verbs", {
 
 test_that("operation ids are suffixed per verb and must be unique", {
   route <- list(
-    route = list(full_path = "/thing"),
+    full_path = "/thing",
     method = c("GET", "POST"),
     docs = openapi_docs(
       operation_id = "thing",
@@ -513,7 +513,7 @@ test_that("operation ids are suffixed per verb and must be unique", {
   expect_equal(doc$paths[["/thing"]]$get$operationId, "thing")
 
   other <- route
-  other$route$full_path <- "/other"
+  other$full_path <- "/other"
   expect_error(build_openapi(list(route, other)), "thing")
 })
 
@@ -738,7 +738,7 @@ test_that("openapi_named_schemas collects the schemas by name", {
 
   routes <- list(
     list(
-      route = list(full_path = "/x"),
+      full_path = "/x",
       method = "GET",
       docs = openapi_docs(responses = list(openapi_response(200, "ok", task)))
     )

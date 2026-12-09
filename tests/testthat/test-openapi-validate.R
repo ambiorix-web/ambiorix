@@ -2097,11 +2097,7 @@ test_that("validation can be overridden per route", {
   app <- Ambiorix$new()
   private <- environment(app$openapi)$private
 
-  route <- list(
-    route = Route$new("/tasks")$compile(),
-    path = "/tasks",
-    docs = docs_with_body()
-  )
+  route <- Route$new("/tasks", docs = docs_with_body())$compile()
   req <- mock_request(body = "{}")
   res <- Response$new()
 
@@ -2129,11 +2125,7 @@ test_that("enabling the docs enables validation", {
   app <- Ambiorix$new()
   private <- environment(app$openapi)$private
 
-  route <- list(
-    route = Route$new("/tasks")$compile(),
-    path = "/tasks",
-    docs = docs_with_body()
-  )
+  route <- Route$new("/tasks", docs = docs_with_body())$compile()
   req <- mock_request(body = "{}")
   res <- Response$new()
 
@@ -2158,11 +2150,7 @@ test_that("`on_invalid` answers for a rejected request", {
     }
   )
 
-  route <- list(
-    route = Route$new("/tasks")$compile(),
-    path = "/tasks",
-    docs = docs_with_body()
-  )
+  route <- Route$new("/tasks", docs = docs_with_body())$compile()
   req <- mock_request(body = '{"other": 1}')
   res <- Response$new()
 
@@ -2190,11 +2178,7 @@ test_that("`on_invalid` that returns no response falls back to the default", {
     }
   )
 
-  route <- list(
-    route = Route$new("/tasks")$compile(),
-    path = "/tasks",
-    docs = docs_with_body()
-  )
+  route <- Route$new("/tasks", docs = docs_with_body())$compile()
   req <- mock_request(body = '{"other": 1}')
   res <- Response$new()
 
@@ -2298,11 +2282,7 @@ test_that("an unparseable body is answered like any other invalid request", {
   app <- Ambiorix$new()
   private <- environment(app$openapi)$private
 
-  route <- list(
-    route = Route$new("/tasks")$compile(),
-    path = "/tasks",
-    docs = docs_with_body()
-  )
+  route <- Route$new("/tasks", docs = docs_with_body())$compile()
   req <- mock_request(body = '{"title": ')
   res <- Response$new()
 

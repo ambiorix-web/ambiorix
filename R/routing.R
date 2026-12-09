@@ -513,9 +513,8 @@ Routing <- R6::R6Class(
         private$.routes,
         function(route) {
           # a copy per mount: a router mounted twice compiles to two paths
-          route$route <- route$route$clone()
-          route$route$compile(parent)
-          route$route$basepath <- normalise_path(
+          route <- route$clone()$compile(parent)
+          route$basepath <- normalise_path(
             paste0(parent, private$.basepath)
           )
           route
@@ -539,12 +538,12 @@ Routing <- R6::R6Class(
       # is tried before `/users/:id`, and that before `/:kind/:id`
       n_params <- vapply(
         routes,
-        function(route) length(route$route$params),
+        function(route) length(route$params),
         integer(1)
       )
       nchars <- vapply(
         routes,
-        function(route) nchar(route$route$pattern),
+        function(route) nchar(route$pattern),
         integer(1)
       )
       routes[order(n_params, -nchars)]
@@ -706,7 +705,7 @@ Routing <- R6::R6Class(
         request = request,
         docs = route$docs,
         schemas = private$.openapi_schemas %||% list(),
-        path = route$route$full_path
+        path = route$full_path
       )
 
       if (!length(details)) {
@@ -764,16 +763,15 @@ Routing <- R6::R6Class(
               )
             )
 
-            r <- list(
-              route = Route$new(private$.make_path(path)),
-              path = path,
-              fun = handler,
+            route <- Route$new(
+              path = private$.make_path(path),
               method = value,
+              handler = handler,
               error = error,
               middleware = middleware,
               docs = docs
             )
-            private$.routes <- append(private$.routes, list(r))
+            private$.routes <- append(private$.routes, list(route))
 
             invisible(self)
           }
@@ -795,7 +793,7 @@ Routing <- R6::R6Class(
       for (i in seq_along(routes)) {
         if (
           i < from ||
-            !grepl(routes[[i]]$route$pattern, request$PATH_INFO) ||
+            !grepl(routes[[i]]$pattern, request$PATH_INFO) ||
             !request$REQUEST_METHOD %in% routes[[i]]$method
         ) {
           next
@@ -848,7 +846,7 @@ Routing <- R6::R6Class(
     .run = function(request, res, route, from) {
       middleware <- private$.compiled$middleware
       params <- private$.compiled$params
-      basepath <- route$route$basepath
+      basepath <- route$basepath
       n_mid <- length(middleware)
       n_before <- n_mid + length(route$middleware)
       last <- n_before + length(params) + 2L
@@ -863,7 +861,7 @@ Routing <- R6::R6Class(
         out <- tryCatch(
           {
             if (k == 1L) {
-              request$params <- set_params(request$PATH_INFO, route$route)
+              request$params <- set_params(request$PATH_INFO, route)
             }
 
             if (k <= n_mid) {
@@ -883,7 +881,7 @@ Routing <- R6::R6Class(
                 param$handler(request, res, value, param$params)
               }
             } else {
-              route$fun(request, res)
+              route$handler(request, res)
             }
           },
           error = function(error) {
