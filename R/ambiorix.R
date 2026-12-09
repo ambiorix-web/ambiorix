@@ -576,13 +576,6 @@ Ambiorix <- R6::R6Class(
       private$.is_running <- FALSE
 
       invisible(self)
-    },
-    #' @details Print
-    print = function() {
-      cli::cli_rule("Ambiorix", right = "web server")
-      cli::cli_ul()
-      cli::cli_li("routes: {.val {private$n_routes()}}")
-      cli::cli_end()
     }
   ),
   active = list(
@@ -630,9 +623,6 @@ Ambiorix <- R6::R6Class(
     .openapi_ui_path = "/docs",
     .openapi_spec_path = "/openapi.json",
     .openapi_assets_path = "/__swagger__",
-    n_routes = function() {
-      length(private$.routes) + length(private$.static)
-    },
     # Flatten the routing tree into what the dispatcher reads. Registered
     # state is left as is, so a second `start()` compiles the same tree.
     .compile = function() {

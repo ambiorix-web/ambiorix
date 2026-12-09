@@ -445,6 +445,57 @@ test_that("a parameter middleware receives the validated value", {
   stop_all()
 })
 
+test_that("an app prints as a tree of its routers, routes and middleware", {
+  auth <- function(req, res) NULL
+  limit <- function(req, res) NULL
+  handler <- function(req, res) res$send("ok")
+
+  posts <- Router$new("/posts")
+  posts$delete("/:post", handler, middleware = list(auth, limit))
+
+  users <- Router$new("/users")
+  users$use(auth)
+  users$param("id", function(req, res, value, name) NULL)
+  users$get("/:id", handler, docs = openapi_docs(summary = "Get a user"))
+  users$post(
+    "/",
+    handler,
+    middleware = limit,
+    error = function(req, res, error) NULL
+  )
+  users$use(posts)
+
+  app <- Ambiorix$new()
+  app$use(list(limit, auth))
+  app$all("/", handler)
+  app$static("assets", "static")
+  app$receive("hello", function(msg, ws) NULL)
+  app$use(users)
+  app$use(Router$new("/empty"))
+
+  expect_snapshot(app)
+  expect_snapshot(users)
+
+  # a router on its own knows nothing of where it is mounted
+  expect_snapshot(posts)
+
+  stop_all()
+})
+
+test_that("a static path prints with one leading slash, however it was given", {
+  app <- Ambiorix$new()
+  app$static("public", "/")
+  app$static("assets", "/static")
+  app$static("www", "files")
+
+  lines <- cli::ansi_strip(app$format())
+  expect_match(lines[[2]], "static   /  ", fixed = TRUE)
+  expect_match(lines[[3]], "static   /static  ", fixed = TRUE)
+  expect_match(lines[[4]], "static   /files  ", fixed = TRUE)
+
+  stop_all()
+})
+
 test_that("a middleware is labelled by the expression it was registered with", {
   auth <- function(req, res) NULL
   mws <- list(auth, auth)

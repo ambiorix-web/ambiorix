@@ -89,9 +89,57 @@ Route <- R6::R6Class(
       self$pattern <- paste0("^/", paste0(pattern, collapse = "/"), "$")
       invisible(self)
     },
-    print = function() {
-      cli::cli_rule("Ambiorix", right = "route")
-      message("Only used internally")
+    # the route as one line: the path is the full one once compiled, with
+    # the part that comes from the router it is on dimmed. Its middleware
+    # and notes come after a tab, for `Routing$format()` to line up
+    format = function() {
+      method <- if (length(self$method) > 1L) "ALL" else self$method
+      colour <- switch(
+        method,
+        GET = cli::col_green,
+        POST = cli::col_blue,
+        PUT = cli::col_yellow,
+        PATCH = cli::col_cyan,
+        DELETE = cli::col_red,
+        OPTIONS = cli::col_magenta,
+        identity
+      )
+      path <- self$full_path %||% self$path
+      inherited <- self$basepath %||% ""
+
+      if (startsWith(path, paste0(inherited, "/"))) {
+        path <- substring(path, nchar(inherited) + 1L)
+      } else {
+        inherited <- ""
+      }
+
+      out <- paste0(
+        cli::style_bold(colour(formatC(method, width = -9L))),
+        cli::style_dim(inherited),
+        gsub("(:[^/]+)", cli::col_yellow("\\1"), path)
+      )
+
+      notes <- c(
+        if (!is.null(self$docs)) "docs",
+        if (!is.null(self$error)) "error handler"
+      )
+      notes <- c(
+        if (length(self$middleware)) {
+          labels <- vapply(self$middleware, format, character(1))
+          paste0(
+            cli::style_dim("["),
+            paste0(labels, collapse = ", "),
+            cli::style_dim("]")
+          )
+        },
+        if (length(notes)) cli::style_dim(paste0(notes, collapse = ", "))
+      )
+
+      if (!length(notes)) {
+        return(out)
+      }
+
+      paste0(out, "\t", paste0(notes, collapse = "  "))
     }
   )
 )
