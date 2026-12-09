@@ -89,6 +89,28 @@ test_that("global error handler set after routes is used on error", {
   stop_all()
 })
 
+test_that("route error handlers are validated at registration", {
+  app <- Ambiorix$new()
+  handler <- function(req, res) res$send("ok")
+
+  app$get(
+    "/valid",
+    handler,
+    error = function(req, res, error) res$send("error")
+  )
+
+  expect_error(
+    app$get("/invalid", handler, error = "notfn"),
+    "`error` must be NULL or a function that accepts `req`, `res` and `error`",
+    fixed = TRUE
+  )
+  expect_error(
+    app$get("/invalid-signature", handler, error = function(req, res) NULL),
+    "`error` must be NULL or a function that accepts `req`, `res` and `error`",
+    fixed = TRUE
+  )
+})
+
 test_that("route-specific error handler takes priority over global handler", {
   app <- Ambiorix$new()
 

@@ -742,6 +742,10 @@ Routing <- R6::R6Class(
             assert_that(valid_path(path))
             assert_that(not_missing(handler))
             assert_that(is_handler(handler))
+            assert_that(
+              is.null(error) || (is.function(error) && is_error_handler(error)),
+              msg = "`error` must be NULL or a function that accepts `req`, `res` and `error`"
+            )
             assert_that(is.null(docs) || is_openapi_docs(docs))
 
             if (is.function(middleware)) {
