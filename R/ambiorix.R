@@ -3,7 +3,7 @@
 #' Web server.
 #'
 #' @field not_found 404 Response, must be a handler function that accepts the request and the response, by default uses [response_404()].
-#' @field on_stop Callback function to run when the app stops, takes no argument.
+#' @field on_stop Callback function to run when the app stops, takes no argument. `NULL` (the default) runs nothing.
 #' @field port Port to run the application.
 #' @field host Host to run the application.
 #' @field limit Max body size, defaults to `5 * 1024 * 1024`.
@@ -41,8 +41,6 @@ Ambiorix <- R6::R6Class(
   "Ambiorix",
   inherit = Routing,
   public = list(
-    not_found = NULL,
-    on_stop = NULL,
     #' @details Define the webserver.
     #'
     #' @param host String /// Optional. \cr
@@ -577,6 +575,31 @@ Ambiorix <- R6::R6Class(
     }
   ),
   active = list(
+    not_found = function(handler) {
+      if (missing(handler)) {
+        return(private$.not_found)
+      }
+
+      if (!is_handler(handler)) {
+        stop(
+          "`not_found` must be a function that accepts: `req`, and `res`",
+          call. = FALSE
+        )
+      }
+
+      private$.not_found <- handler
+    },
+    on_stop = function(callback) {
+      if (missing(callback)) {
+        return(private$.on_stop)
+      }
+
+      if (!is.null(callback) && !is.function(callback)) {
+        stop("`on_stop` must be a function, or `NULL`", call. = FALSE)
+      }
+
+      private$.on_stop <- callback
+    },
     port = function(value) {
       if (missing(value)) {
         return(private$.port)
@@ -600,6 +623,8 @@ Ambiorix <- R6::R6Class(
     }
   ),
   private = list(
+    .not_found = NULL,
+    .on_stop = NULL,
     .host = "0.0.0.0",
     .port = 3000,
     .server = NULL,

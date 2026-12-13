@@ -172,6 +172,9 @@
   way `set_error()` is; anything could be assigned, and failed only when a
   route raised an error. On a router `NULL` is still accepted: it falls
   back to the handler of the router it is mounted on, or the app's.
+- Assigning to the `not_found` field is checked the way `set_404()` is,
+  and `on_stop` only takes a function or `NULL`; a bad value used to fail
+  on the first unmatched request, or when the app stopped.
 
 # ambiorix 3.0.0
 

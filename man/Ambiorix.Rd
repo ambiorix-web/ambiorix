@@ -164,18 +164,13 @@ if (interactive()) {
 \section{Super class}{
 \code{\link[ambiorix:Routing]{Routing}} -> \code{Ambiorix}
 }
-\section{Public fields}{
-  \if{html}{\out{<div class="r6-fields">}}
-  \describe{
-    \item{\code{not_found}}{404 Response, must be a handler function that accepts the request and the response, by default uses \code{\link[=response_404]{response_404()}}.}
-
-    \item{\code{on_stop}}{Callback function to run when the app stops, takes no argument.}
-  }
-  \if{html}{\out{</div>}}
-}
 \section{Active bindings}{
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
+    \item{\code{not_found}}{404 Response, must be a handler function that accepts the request and the response, by default uses \code{\link[=response_404]{response_404()}}.}
+
+    \item{\code{on_stop}}{Callback function to run when the app stops, takes no argument. \code{NULL} (the default) runs nothing.}
+
     \item{\code{port}}{Port to run the application.}
 
     \item{\code{host}}{Host to run the application.}
