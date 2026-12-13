@@ -68,6 +68,7 @@ test_that("Response", {
   )
 
   # file
+  expect_error(res$send_file("missing.html"), "Cannot find missing.html")
   resp <- res$send_file("file.html")
   expect_true(is.raw(resp$body))
   expect_equal(

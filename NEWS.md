@@ -160,6 +160,8 @@
   renderers.
 - `res$render()` names the missing template in its error; it used to say
   _Cannot find file_ whatever the path.
+- `res$send_file()` errors with _Cannot find <path>_ when the file does not
+  exist, where it failed on opening the connection.
 
 # ambiorix 3.0.0
 
