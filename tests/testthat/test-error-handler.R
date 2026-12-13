@@ -436,3 +436,23 @@ test_that("a handler that is not a function is refused with the handler's messag
     "`middleware` must be a function"
   )
 })
+
+test_that("a route's error handler is checked when the route is registered", {
+  app <- Ambiorix$new()
+  handler <- function(req, res) {
+    res$send("ok")
+  }
+
+  expect_error(
+    app$get("/", handler, error = "notfn"),
+    "`error` must be a function"
+  )
+  expect_error(
+    app$post("/", handler, error = function(req, res) NULL),
+    "`error` must be a function"
+  )
+  expect_length(app$get_routes(), 0L)
+
+  expect_no_error(app$get("/", handler, error = function(req, res, error) NULL))
+  expect_no_error(app$get("/x", handler))
+})

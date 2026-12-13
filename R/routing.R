@@ -878,6 +878,12 @@ Routing <- R6::R6Class(
             assert_that(not_missing(handler))
             assert_that(is_handler(handler))
             assert_that(is.null(docs) || is_openapi_docs(docs))
+            if (!is.null(error) && !is_error_handler(error)) {
+              stop(
+                "`error` must be a function that accepts: `req`, `res` and `error`",
+                call. = FALSE
+              )
+            }
 
             expr <- substitute(middleware)
 

@@ -165,6 +165,9 @@
 - A string passed where a handler is expected, `app$get("/", "notfn")` or
   `app$set_error("notfn")`, is refused with the handler's own message; it
   used to error with _object 'notfn' of mode 'function' was not found_.
+- A route's `error` handler is checked when the route is registered; one
+  that is not a function of `req`, `res` and `error` used to fail only
+  when the route raised an error.
 
 # ambiorix 3.0.0
 
