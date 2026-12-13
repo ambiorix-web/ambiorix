@@ -82,7 +82,7 @@ default_cookie_parser <- function(req) {
 #' @export
 as_cookie_parser <- function(fn) {
   assert_that(not_missing(fn))
-  assert_that(is_function(fn))
+  assert_that(is.function(fn))
 
   fn <- structure(
     fn,
@@ -129,7 +129,7 @@ is_cookie_parser <- function(obj) {
 #' @export
 as_cookie_preprocessor <- function(fn) {
   assert_that(not_missing(fn))
-  assert_that(is_function(fn))
+  assert_that(is.function(fn))
 
   fn <- structure(
     fn,

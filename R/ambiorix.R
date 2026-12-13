@@ -299,7 +299,7 @@ Ambiorix <- R6::R6Class(
     #' if(interactive())
     #'  app$start()
     serialiser = function(handler) {
-      assert_that(is_function(handler))
+      assert_that(is.function(handler))
       options(AMBIORIX_SERIALISER = handler)
       invisible(self)
     },

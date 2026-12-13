@@ -335,7 +335,7 @@ render_html <- function(expr) {
 #' }
 #' @export
 as_renderer <- function(fn) {
-  assert_that(is_function(fn))
+  assert_that(is.function(fn))
   assert_that(is_renderer(fn))
 
   structure(
