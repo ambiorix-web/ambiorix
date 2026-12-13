@@ -141,7 +141,12 @@ NULL
 #' Core routing class.
 #' Do not use directly, see [Ambiorix], and [Router].
 #'
-#' @field error Error handler, see `set_error()`.
+#' @field error Function /// Optional. \cr
+#'              Error handler, see `set_error()`. \cr
+#'              Must be a function that accepts the request, the response, \cr
+#'              and the error. \cr
+#'              On a router, `NULL` (the default) uses the handler of the \cr
+#'              router it is mounted on, or the app's.
 #' @field get Register a route handler for HTTP GET requests. See
 #'   [routing-http-methods].
 #' @field put Register a route handler for HTTP PUT requests. See
@@ -175,7 +180,6 @@ NULL
 Routing <- R6::R6Class(
   "Routing",
   public = list(
-    error = NULL,
     get = NULL,
     put = NULL,
     patch = NULL,
@@ -703,6 +707,23 @@ Routing <- R6::R6Class(
     }
   ),
   active = list(
+    error = function(handler) {
+      if (missing(handler)) {
+        return(private$.error)
+      }
+
+      # `NULL` on a router: fall back to the router it is mounted on
+      unset <- is.null(handler) && private$.is_router
+
+      if (!unset && !is_error_handler(handler)) {
+        stop(
+          "`error` must be a function that accepts: `req`, `res` and `error`",
+          call. = FALSE
+        )
+      }
+
+      private$.error <- handler
+    },
     basepath = function(path) {
       if (!missing(path)) {
         private$.basepath <- path
@@ -726,6 +747,7 @@ Routing <- R6::R6Class(
   ),
   private = list(
     .basepath = "/",
+    .error = NULL,
     .is_router = FALSE,
     .routes = list(),
     .static = list(),

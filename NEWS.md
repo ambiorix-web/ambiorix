@@ -168,6 +168,10 @@
 - A route's `error` handler is checked when the route is registered; one
   that is not a function of `req`, `res` and `error` used to fail only
   when the route raised an error.
+- Assigning to the `error` field, `app$error <- handler`, is checked the
+  way `set_error()` is; anything could be assigned, and failed only when a
+  route raised an error. On a router `NULL` is still accepted: it falls
+  back to the handler of the router it is mounted on, or the app's.
 
 # ambiorix 3.0.0
 

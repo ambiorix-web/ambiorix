@@ -456,3 +456,29 @@ test_that("a route's error handler is checked when the route is registered", {
   expect_no_error(app$get("/", handler, error = function(req, res, error) NULL))
   expect_no_error(app$get("/x", handler))
 })
+
+test_that("the `error` field only takes an error handler", {
+  handler <- function(req, res, error) {
+    res$send("handled")
+  }
+
+  app <- Ambiorix$new()
+  default <- app$error
+  expect_error(app$error <- "notfn", "`error` must be a function")
+  expect_error(app$error <- function(req, res) NULL, "`error` must be a function")
+  expect_error(app$error <- NULL, "`error` must be a function")
+  expect_identical(app$error, default)
+
+  app$error <- handler
+  expect_identical(app$error, handler)
+
+  router <- Router$new("/users")
+  expect_null(router$error)
+  expect_error(router$error <- "notfn", "`error` must be a function")
+
+  router$set_error(handler)
+  expect_identical(router$error, handler)
+
+  router$error <- NULL
+  expect_null(router$error)
+})

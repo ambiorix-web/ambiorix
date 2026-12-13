@@ -159,8 +159,6 @@ if (interactive()) {
 \section{Public fields}{
   \if{html}{\out{<div class="r6-fields">}}
   \describe{
-    \item{\code{error}}{Error handler, see \code{set_error()}.}
-
     \item{\code{get}}{Register a route handler for HTTP GET requests. See
 \link{routing-http-methods}.}
 
@@ -187,6 +185,13 @@ Ambiorix. See \link{routing-http-methods}.}
 \section{Active bindings}{
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
+    \item{\code{error}}{Function /// Optional. \cr
+Error handler, see \code{set_error()}. \cr
+Must be a function that accepts the request, the response, \cr
+and the error. \cr
+On a router, \code{NULL} (the default) uses the handler of the \cr
+router it is mounted on, or the app's.}
+
     \item{\code{basepath}}{Basepath, read-only.}
 
     \item{\code{websocket}}{Websocket handler.}

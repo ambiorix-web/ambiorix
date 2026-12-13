@@ -3,7 +3,6 @@
 #' Web server.
 #'
 #' @field not_found 404 Response, must be a handler function that accepts the request and the response, by default uses [response_404()].
-#' @field error 500 response when the route errors, must a handler function that accepts the request and the response, by default uses [response_500()].
 #' @field on_stop Callback function to run when the app stops, takes no argument.
 #' @field port Port to run the application.
 #' @field host Host to run the application.
@@ -43,7 +42,6 @@ Ambiorix <- R6::R6Class(
   inherit = Routing,
   public = list(
     not_found = NULL,
-    error = NULL,
     on_stop = NULL,
     #' @details Define the webserver.
     #'
