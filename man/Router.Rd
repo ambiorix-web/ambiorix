@@ -63,18 +63,19 @@ mounted on, or the app's. See \code{set_error()}.}
 \subsection{Public methods}{
   \itemize{
     \item \href{#method-Router-initialize}{\code{Router$new()}}
-    \item \href{#method-Router-print}{\code{Router$print()}}
     \item \href{#method-Router-clone}{\code{Router$clone()}}
   }
 }
 \if{html}{\out{<details><summary>Inherited methods</summary>
 <ul>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="engine"><a href='../../ambiorix/html/Routing.html#method-Routing-engine'><code>Routing$engine()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="format"><a href='../../ambiorix/html/Routing.html#method-Routing-format'><code>Routing$format()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="get_middleware"><a href='../../ambiorix/html/Routing.html#method-Routing-get_middleware'><code>Routing$get_middleware()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="get_params"><a href='../../ambiorix/html/Routing.html#method-Routing-get_params'><code>Routing$get_params()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="get_receivers"><a href='../../ambiorix/html/Routing.html#method-Routing-get_receivers'><code>Routing$get_receivers()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="get_routes"><a href='../../ambiorix/html/Routing.html#method-Routing-get_routes'><code>Routing$get_routes()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="param"><a href='../../ambiorix/html/Routing.html#method-Routing-param'><code>Routing$param()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="print"><a href='../../ambiorix/html/Routing.html#method-Routing-print'><code>Routing$print()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="receive"><a href='../../ambiorix/html/Routing.html#method-Routing-receive'><code>Routing$receive()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="set_error"><a href='../../ambiorix/html/Routing.html#method-Routing-set_error'><code>Routing$set_error()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="ambiorix" data-topic="Routing" data-id="use"><a href='../../ambiorix/html/Routing.html#method-Routing-use'><code>Routing$use()</code></a></span></li>
@@ -99,20 +100,6 @@ The base path of the router.}
   }
   \subsection{Details}{
     Define the base route.
-  }
-}
-
-\if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-Router-print"></a>}}
-\if{latex}{\out{\hypertarget{method-Router-print}{}}}
-\subsection{\code{Router$print()}}{
-  \subsection{Usage}{
-    \if{html}{\out{<div class="r">}}
-    \preformatted{Router$print()}
-    \if{html}{\out{</div>}}
-  }
-  \subsection{Details}{
-    Print
   }
 }
 

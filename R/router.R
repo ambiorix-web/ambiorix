@@ -61,13 +61,6 @@ Router <- R6::R6Class(
     initialize = function(path) {
       assert_that(not_missing(path))
       super$initialize(path)
-    },
-    #' @details Print
-    print = function() {
-      cli::cli_rule("Ambiorix", right = "router")
-      cli::cli_ul()
-      cli::cli_li("routes: {.val {super$n_routes()}}")
-      cli::cli_end()
     }
   )
 )

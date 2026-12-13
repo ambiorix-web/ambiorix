@@ -114,6 +114,13 @@
 - An asynchronous handler can `forward()`: a promise that resolves to
   `forward()` moves on to the next matching route. It used to be answered
   with *Must return a response*.
+- Printing an app or a router shows it as a tree: its middleware,
+  parameter middleware, static directories, routes and websocket
+  receivers, then the routers mounted on it, each with its own. Paths are
+  full paths, a route is followed by its own middleware, and a middleware
+  is named after the expression it was registered with, e.g. `auth` for
+  `app$use(auth)`. The number of routes now counts those of the mounted
+  routers; it used to print the app's own only.
 
 **Bug Fixes**
 

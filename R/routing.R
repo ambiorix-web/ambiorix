@@ -330,12 +330,142 @@ Routing <- R6::R6Class(
 
       invisible(self)
     },
-    #' @details Print
+    #' @details Format as a tree: the middleware, the parameter middleware,
+    #' the static directories, the routes, the websocket receivers, then the
+    #' mounted routers, each a tree of its own.
+    #'
+    #' Paths are full paths, the basepaths of the routers above included;
+    #' the part a route takes from its router is dimmed. The notes of a
+    #' line start at one column: a route's own middleware in brackets,
+    #' `docs` when it is documented and `error handler` when it has its
+    #' own, the directory of a static path, and `no routes` for a router
+    #' without any.
+    #'
+    #' @param parent String /// Optional. \cr
+    #'               Parent path. \cr
+    #'               Defaults to `""`.
+    #'
+    #' @param align Logical /// Optional. \cr
+    #'              Whether to start the notes of every line at one
+    #'              column. `FALSE` leaves a tab before them, for a
+    #'              router formatted as part of the tree it is mounted
+    #'              on. \cr
+    #'              Defaults to `TRUE`.
+    #'
+    #' @return A character vector, one line each.
+    #'
+    format = function(parent = "", align = TRUE) {
+      path <- paste0(parent, private$.basepath)
+      kind <- function(x) cli::style_dim(formatC(x, width = -9L))
+
+      items <- c(
+        paste0(
+          rep(kind("use"), length(private$.middleware)),
+          vapply(private$.middleware, format, character(1))
+        ),
+        paste0(
+          rep(kind("param"), length(private$.params)),
+          vapply(
+            private$.params,
+            function(param) cli::col_yellow(paste0(":", param$params)),
+            character(1)
+          )
+        ),
+        paste0(
+          rep(kind("static"), length(private$.static)),
+          sub("^/*", "/", names(private$.static)),
+          rep(
+            paste0("\t", cli::style_dim(cli::symbol$arrow_right), " "),
+            length(private$.static)
+          ),
+          sub("/*$", "/", unlist(private$.static))
+        ),
+        vapply(
+          private$.routes,
+          function(route) {
+            route <- route$clone()$compile(parent)
+            route$basepath <- normalise_path(path)
+            route$format()
+          },
+          character(1)
+        ),
+        paste0(
+          rep(kind("receive"), length(private$.receivers)),
+          vapply(private$.receivers, format, character(1))
+        )
+      )
+
+      children <- c(
+        as.list(items),
+        lapply(private$.routers, function(router) {
+          lines <- router$format(path, align = FALSE)
+          lines[[1]] <- paste0(
+            kind("router"),
+            lines[[1]],
+            if (!length(router$get_routes())) {
+              paste0("\t", cli::style_dim("no routes"))
+            }
+          )
+          lines
+        })
+      )
+
+      branch <- c("|- ", "\\- ", "|  ")
+      if (cli::is_utf8_output()) {
+        branch <- c("\u251c\u2500 ", "\u2570\u2500 ", "\u2502  ")
+      }
+      branch <- cli::style_dim(branch)
+
+      lines <- lapply(seq_along(children), function(i) {
+        last <- i == length(children)
+        paste0(
+          c(
+            branch[[1L + last]],
+            rep(if (last) "   " else branch[[3]], length(children[[i]]) - 1L)
+          ),
+          children[[i]]
+        )
+      })
+
+      root <- normalise_path(path)
+      lines <- c(
+        cli::style_bold(if (nzchar(root)) root else "/"),
+        unlist(lines)
+      )
+
+      if (!align) {
+        return(lines)
+      }
+
+      # the notes of a line come after a tab: start them all at one column
+      noted <- grepl("\t", lines, fixed = TRUE)
+      left <- sub("\t.*$", "", lines[noted])
+      width <- cli::ansi_nchar(left, type = "width")
+      lines[noted] <- paste0(
+        left,
+        strrep(" ", max(width, 0L) - width + 2L),
+        sub("^[^\t]*\t", "", lines[noted])
+      )
+      lines
+    },
+    #' @details Print as a tree, see `format()`, under a line with the
+    #' number of routes and middleware, those of the mounted routers
+    #' included.
     print = function() {
-      cli::cli_rule("Ambiorix", right = "web server")
-      cli::cli_ul()
-      cli::cli_li("routes: {.val {private$n_routes()}}")
-      cli::cli_end()
+      n_routes <- length(self$get_routes())
+      n_middleware <- length(self$get_middleware())
+
+      kind <- if (private$.is_router) "router" else "web server"
+
+      cli::cli_verbatim(
+        paste0(
+          cli::style_bold(paste("Ambiorix", kind)),
+          "  ",
+          cli::pluralize("{n_routes} route{?s}, {n_middleware} middleware")
+        ),
+        self$format()
+      )
+      invisible(self)
     },
     #' @details Engine to use for rendering templates.
     #'
@@ -423,82 +553,7 @@ Routing <- R6::R6Class(
     #' }
     use = function(use) {
       assert_that(not_missing(use))
-
-      # recurse through items
-      if (is.list(use)) {
-        for (i in seq_along(use)) {
-          self$use(use[[i]])
-        }
-      }
-
-      # mount router
-      if (inherits(use, "Router")) {
-        private$.routers <- append(private$.routers, use)
-      }
-
-      if (is_renderer_obj(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_renderer_obj(use)) {
-        .Deprecated(
-          "engine",
-          package = "ambiorix",
-          msg = "Use `engine` instead of `use` for custom renderers."
-        )
-        .globals$renderer <- use
-        return(invisible(self))
-      }
-
-      if (is_cookie_parser(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie parser to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_path_to_pattern(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass path to pattern converter to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_cookie_parser(use)) {
-        .globals$cookieParser <- use
-        return(invisible(self))
-      }
-
-      if (is_path_to_pattern(use)) {
-        .globals$pathToPattern <- use
-        return(invisible(self))
-      }
-
-      if (is_cookie_preprocessor(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_cookie_preprocessor(use)) {
-        .globals$cookiePreprocessors <- append(
-          .globals$cookiePreprocessors,
-          use
-        )
-        return(invisible(self))
-      }
-
-      # pass middleware
-      if (is.function(use)) {
-        assert_that(is_handler(use))
-        private$.middleware <- append(private$.middleware, use)
-        return(invisible(self))
-      }
-
+      private$.use(use, substitute(use))
       invisible(self)
     },
     #' @details Get the routes, compiled from their full path: the
@@ -513,9 +568,8 @@ Routing <- R6::R6Class(
         private$.routes,
         function(route) {
           # a copy per mount: a router mounted twice compiles to two paths
-          route$route <- route$route$clone()
-          route$route$compile(parent)
-          route$route$basepath <- normalise_path(
+          route <- route$clone()$compile(parent)
+          route$basepath <- normalise_path(
             paste0(parent, private$.basepath)
           )
           route
@@ -539,12 +593,12 @@ Routing <- R6::R6Class(
       # is tried before `/users/:id`, and that before `/:kind/:id`
       n_params <- vapply(
         routes,
-        function(route) length(route$route$params),
+        function(route) length(route$params),
         integer(1)
       )
       nchars <- vapply(
         routes,
-        function(route) nchar(route$route$pattern),
+        function(route) nchar(route$pattern),
         integer(1)
       )
       routes[order(n_params, -nchars)]
@@ -706,7 +760,7 @@ Routing <- R6::R6Class(
         request = request,
         docs = route$docs,
         schemas = private$.openapi_schemas %||% list(),
-        path = route$route$full_path
+        path = route$full_path
       )
 
       if (!length(details)) {
@@ -718,6 +772,88 @@ Routing <- R6::R6Class(
       # an invalid request never reaches the handler
       on_invalid(request, res, details) %response%
         openapi_invalid_response(request, res, details)
+    },
+    # `expr` is the expression `use` was passed as: it labels a middleware
+    .use = function(use, expr) {
+      # recurse through items
+      if (is.list(use)) {
+        for (i in seq_along(use)) {
+          private$.use(use[[i]], list_item_expr(expr, i))
+        }
+      }
+
+      # mount router
+      if (inherits(use, "Router")) {
+        private$.routers <- append(private$.routers, use)
+      }
+
+      if (is_renderer_obj(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_renderer_obj(use)) {
+        .Deprecated(
+          "engine",
+          package = "ambiorix",
+          msg = "Use `engine` instead of `use` for custom renderers."
+        )
+        .globals$renderer <- use
+        return(invisible(self))
+      }
+
+      if (is_cookie_parser(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass cookie parser to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_path_to_pattern(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass path to pattern converter to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_cookie_parser(use)) {
+        .globals$cookieParser <- use
+        return(invisible(self))
+      }
+
+      if (is_path_to_pattern(use)) {
+        .globals$pathToPattern <- use
+        return(invisible(self))
+      }
+
+      if (is_cookie_preprocessor(use) && private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      if (is_cookie_preprocessor(use)) {
+        .globals$cookiePreprocessors <- append(
+          .globals$cookiePreprocessors,
+          use
+        )
+        return(invisible(self))
+      }
+
+      # pass middleware
+      if (is.function(use)) {
+        assert_that(is_handler(use))
+        private$.middleware <- append(
+          private$.middleware,
+          list(as_middleware(use, expr))
+        )
+        return(invisible(self))
+      }
+
+      invisible(self)
     },
     .register_http_methods = function() {
       http_methods <- list(
@@ -744,8 +880,11 @@ Routing <- R6::R6Class(
             assert_that(is_handler(handler))
             assert_that(is.null(docs) || is_openapi_docs(docs))
 
+            expr <- substitute(middleware)
+
             if (is.function(middleware)) {
               middleware <- list(middleware)
+              expr <- call("list", expr)
             }
             assert_that(
               is.list(middleware) || is.null(middleware),
@@ -764,16 +903,20 @@ Routing <- R6::R6Class(
               )
             )
 
-            r <- list(
-              route = Route$new(private$.make_path(path)),
-              path = path,
-              fun = handler,
+            route <- Route$new(
+              path = private$.make_path(path),
               method = value,
+              handler = handler,
               error = error,
-              middleware = middleware,
+              middleware = lapply(
+                seq_along(middleware),
+                function(i) {
+                  as_middleware(middleware[[i]], list_item_expr(expr, i))
+                }
+              ),
               docs = docs
             )
-            private$.routes <- append(private$.routes, list(r))
+            private$.routes <- append(private$.routes, list(route))
 
             invisible(self)
           }
@@ -795,7 +938,7 @@ Routing <- R6::R6Class(
       for (i in seq_along(routes)) {
         if (
           i < from ||
-            !grepl(routes[[i]]$route$pattern, request$PATH_INFO) ||
+            !grepl(routes[[i]]$pattern, request$PATH_INFO) ||
             !request$REQUEST_METHOD %in% routes[[i]]$method
         ) {
           next
@@ -848,7 +991,7 @@ Routing <- R6::R6Class(
     .run = function(request, res, route, from) {
       middleware <- private$.compiled$middleware
       params <- private$.compiled$params
-      basepath <- route$route$basepath
+      basepath <- route$basepath
       n_mid <- length(middleware)
       n_before <- n_mid + length(route$middleware)
       last <- n_before + length(params) + 2L
@@ -863,7 +1006,7 @@ Routing <- R6::R6Class(
         out <- tryCatch(
           {
             if (k == 1L) {
-              request$params <- set_params(request$PATH_INFO, route$route)
+              request$params <- set_params(request$PATH_INFO, route)
             }
 
             if (k <= n_mid) {
@@ -883,7 +1026,7 @@ Routing <- R6::R6Class(
                 param$handler(request, res, value, param$params)
               }
             } else {
-              route$fun(request, res)
+              route$handler(request, res)
             }
           },
           error = function(error) {
@@ -955,9 +1098,6 @@ Routing <- R6::R6Class(
           }
         }
       })
-    },
-    n_routes = function() {
-      length(private$.routes)
     },
     .make_path = function(path) {
       paste0(private$.basepath, path)
