@@ -218,7 +218,7 @@ print.responsePreHook <- function(x, ...) {
 #' HTML Template
 #'
 #' Use [htmltools::htmlTemplate()] as renderer.
-#' Passed to `use` method.
+#' Passed to the `engine` method.
 #'
 #' @return A renderer function.
 #' @examples
