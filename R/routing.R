@@ -473,11 +473,18 @@ Routing <- R6::R6Class(
     #'   The engine to render templates with.
     #'
     engine = function(engine) {
-      if (!is_renderer_obj(engine)) {
+      if (!inherits(engine, "renderer")) {
         engine <- as_renderer(engine)
       }
 
-      self$use(engine)
+      if (private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass renderer to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      .globals$renderer <- engine
       invisible(self)
     },
     #' @details Use a router or middleware
@@ -787,21 +794,13 @@ Routing <- R6::R6Class(
         private$.routers <- append(private$.routers, use)
       }
 
-      if (is_renderer_obj(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_renderer_obj(use)) {
+      if (inherits(use, "renderer")) {
         .Deprecated(
           "engine",
           package = "ambiorix",
           msg = "Use `engine` instead of `use` for custom renderers."
         )
-        .globals$renderer <- use
-        return(invisible(self))
+        return(self$engine(use))
       }
 
       if (is_cookie_parser(use) && private$.is_router) {

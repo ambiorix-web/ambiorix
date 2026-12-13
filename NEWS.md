@@ -156,6 +156,8 @@
   its new lines.
 - `as_renderer()` checks that the function accepts two arguments; the
   check used to pass whatever it was given.
+- `app$engine()` no longer warns that `use` is deprecated for custom
+  renderers.
 
 # ambiorix 3.0.0
 

@@ -354,17 +354,3 @@ as_renderer <- function(fn) {
 print.renderer <- function(x, ...) {
   cli::cli_alert_info("A renderer")
 }
-
-#' Is Renderer
-#'
-#' Check whether an object is a renderer.
-#'
-#' @param obj Object /// Required. \cr
-#'            The value to check.
-#'
-#' @return Boolean
-#' @keywords internal
-#' @noRd
-is_renderer_obj <- function(obj) {
-  inherits(obj, "renderer")
-}
