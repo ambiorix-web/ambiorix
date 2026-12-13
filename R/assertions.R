@@ -22,14 +22,6 @@ assertthat::on_failure(not_missing) <- function(call, env) {
   paste("Missing", deparse(call$x))
 }
 
-has_file <- function(x) {
-  file.exists(x)
-}
-
-assertthat::on_failure(has_file) <- function(call, env) {
-  paste("Cannot find", deparse(call$x))
-}
-
 is_handler <- function(x) {
   is_fun <- is.function(x)
   has_args <- length(formalArgs(x)) == 2

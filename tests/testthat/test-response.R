@@ -97,6 +97,7 @@ test_that("Response", {
   expect_equal(resp$status, 302L)
 
   # render
+  expect_error(res$render("missing.html"), "Cannot find missing.html")
   resp <- res$render("render.html", list(title = "hello"))
   expect_equal(
     resp$body,

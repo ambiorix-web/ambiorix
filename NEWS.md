@@ -158,6 +158,8 @@
   check used to pass whatever it was given.
 - `app$engine()` no longer warns that `use` is deprecated for custom
   renderers.
+- `res$render()` names the missing template in its error; it used to say
+  _Cannot find file_ whatever the path.
 
 # ambiorix 3.0.0
 
