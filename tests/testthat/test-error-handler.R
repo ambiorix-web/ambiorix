@@ -423,3 +423,16 @@ test_that("a stage that answers early still does, and forward() still forwards",
 
   stop_all()
 })
+
+test_that("a handler that is not a function is refused with the handler's message", {
+  app <- Ambiorix$new()
+
+  expect_error(app$get("/", "notfn"), "`handler` must be a function")
+  expect_error(app$set_404("notfn"), "`handler` must be a function")
+  expect_error(app$set_error("notfn"), "`handler` must be a function")
+  expect_error(app$param("id", "notfn"), "`handler` must be a function")
+  expect_error(
+    app$get("/", function(req, res) NULL, middleware = list("notfn")),
+    "`middleware` must be a function"
+  )
+})

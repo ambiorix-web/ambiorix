@@ -23,10 +23,7 @@ assertthat::on_failure(not_missing) <- function(call, env) {
 }
 
 is_handler <- function(x) {
-  is_fun <- is.function(x)
-  has_args <- length(formalArgs(x)) == 2
-
-  all(is_fun, has_args)
+  is.function(x) && length(formalArgs(x)) == 2L
 }
 
 assertthat::on_failure(is_handler) <- function(call, env) {
@@ -34,9 +31,7 @@ assertthat::on_failure(is_handler) <- function(call, env) {
 }
 
 is_param_handler <- function(x) {
-  is_fun <- is.function(x)
-  has_args <- length(formalArgs(x)) == 4
-  all(is_fun, has_args)
+  is.function(x) && length(formalArgs(x)) == 4L
 }
 
 assertthat::on_failure(is_param_handler) <- function(call, env) {
@@ -46,10 +41,7 @@ assertthat::on_failure(is_param_handler) <- function(call, env) {
 }
 
 is_error_handler <- function(x) {
-  is_fun <- is.function(x)
-  has_args <- length(formalArgs(x)) == 3
-
-  all(is_fun, has_args)
+  is.function(x) && length(formalArgs(x)) == 3L
 }
 
 assertthat::on_failure(is_error_handler) <- function(call, env) {

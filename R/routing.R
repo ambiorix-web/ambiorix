@@ -890,9 +890,7 @@ Routing <- R6::R6Class(
               all(
                 vapply(
                   X = middleware,
-                  FUN = function(fn) {
-                    is.function(fn) && is_handler(fn)
-                  },
+                  FUN = is_handler,
                   FUN.VALUE = logical(1)
                 )
               ),

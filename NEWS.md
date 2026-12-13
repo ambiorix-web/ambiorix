@@ -162,6 +162,9 @@
   _Cannot find file_ whatever the path.
 - `res$send_file()` errors with _Cannot find <path>_ when the file does not
   exist, where it failed on opening the connection.
+- A string passed where a handler is expected, `app$get("/", "notfn")` or
+  `app$set_error("notfn")`, is refused with the handler's own message; it
+  used to error with _object 'notfn' of mode 'function' was not found_.
 
 # ambiorix 3.0.0
 
