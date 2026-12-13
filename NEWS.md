@@ -154,6 +154,8 @@
   several lines keeps its line breaks too, and a line containing a tag no
   longer gains a leading space. A post-hook now receives the content with
   its new lines.
+- `as_renderer()` checks that the function accepts two arguments; the
+  check used to pass whatever it was given.
 
 # ambiorix 3.0.0
 

@@ -336,7 +336,10 @@ render_html <- function(expr) {
 #' @export
 as_renderer <- function(fn) {
   assert_that(is.function(fn))
-  assert_that(is_renderer(fn))
+  assert_that(
+    length(formalArgs(fn)) == 2L,
+    msg = "`fn` must accept two arguments: `file` and `data`"
+  )
 
   structure(
     fn,

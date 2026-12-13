@@ -75,17 +75,6 @@ assertthat::on_failure(is_logger) <- function(call, env) {
   )
 }
 
-is_renderer <- function(x) {
-  length(formalArgs) != 2L
-}
-
-assertthat::on_failure(is_renderer) <- function(call, env) {
-  sprintf(
-    "`%s` must accept two arguments: `file` and `data`",
-    deparse(call$x)
-  )
-}
-
 is_string <- function(x) {
   is.character(x) && length(x) == 1L
 }
