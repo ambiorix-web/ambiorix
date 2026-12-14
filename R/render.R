@@ -218,7 +218,7 @@ print.responsePreHook <- function(x, ...) {
 #' HTML Template
 #'
 #' Use [htmltools::htmlTemplate()] as renderer.
-#' Passed to `use` method.
+#' Passed to the `engine` method.
 #'
 #' @return A renderer function.
 #' @examples
@@ -335,8 +335,11 @@ render_html <- function(expr) {
 #' }
 #' @export
 as_renderer <- function(fn) {
-  assert_that(is_function(fn))
-  assert_that(is_renderer(fn))
+  assert_that(is.function(fn))
+  assert_that(
+    length(formalArgs(fn)) == 2L,
+    msg = "`fn` must accept two arguments: `file` and `data`"
+  )
 
   structure(
     fn,
@@ -350,18 +353,4 @@ as_renderer <- function(fn) {
 #' @export
 print.renderer <- function(x, ...) {
   cli::cli_alert_info("A renderer")
-}
-
-#' Is Renderer
-#'
-#' Check whether an object is a renderer.
-#'
-#' @param obj Object /// Required. \cr
-#'            The value to check.
-#'
-#' @return Boolean
-#' @keywords internal
-#' @noRd
-is_renderer_obj <- function(obj) {
-  inherits(obj, "renderer")
 }

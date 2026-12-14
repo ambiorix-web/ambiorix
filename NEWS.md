@@ -154,6 +154,27 @@
   several lines keeps its line breaks too, and a line containing a tag no
   longer gains a leading space. A post-hook now receives the content with
   its new lines.
+- `as_renderer()` checks that the function accepts two arguments; the
+  check used to pass whatever it was given.
+- `app$engine()` no longer warns that `use` is deprecated for custom
+  renderers.
+- `res$render()` names the missing template in its error; it used to say
+  _Cannot find file_ whatever the path.
+- `res$send_file()` errors with _Cannot find <path>_ when the file does not
+  exist, where it failed on opening the connection.
+- A string passed where a handler is expected, `app$get("/", "notfn")` or
+  `app$set_error("notfn")`, is refused with the handler's own message; it
+  used to error with _object 'notfn' of mode 'function' was not found_.
+- A route's `error` handler is checked when the route is registered; one
+  that is not a function of `req`, `res` and `error` used to fail only
+  when the route raised an error.
+- Assigning to the `error` field, `app$error <- handler`, is checked the
+  way `set_error()` is; anything could be assigned, and failed only when a
+  route raised an error. On a router `NULL` is still accepted: it falls
+  back to the handler of the router it is mounted on, or the app's.
+- Assigning to the `not_found` field is checked the way `set_404()` is,
+  and `on_stop` only takes a function or `NULL`; a bad value used to fail
+  on the first unmatched request, or when the app stopped.
 
 # ambiorix 3.0.0
 

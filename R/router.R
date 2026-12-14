@@ -2,13 +2,6 @@
 #'
 #' Web server.
 #'
-#' @field error Function /// Optional. \cr
-#'              Error handler for the router's routes. \cr
-#'              Must be a function that accepts the request, the response, \cr
-#'              and the error. \cr
-#'              `NULL` (the default) uses the handler of the router it is \cr
-#'              mounted on, or the app's. See `set_error()`.
-#'
 #' @examples
 #' # log
 #' logger <- new_log()
@@ -52,7 +45,6 @@ Router <- R6::R6Class(
   "Router",
   inherit = Routing,
   public = list(
-    error = NULL,
     #' @details Define the base route.
     #'
     #' @param path String /// Required. \cr

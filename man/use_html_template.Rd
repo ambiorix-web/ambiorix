@@ -11,7 +11,7 @@ A renderer function.
 }
 \description{
 Use \code{\link[htmltools:htmlTemplate]{htmltools::htmlTemplate()}} as renderer.
-Passed to \code{use} method.
+Passed to the \code{engine} method.
 }
 \examples{
 use_html_template()

@@ -141,7 +141,12 @@ NULL
 #' Core routing class.
 #' Do not use directly, see [Ambiorix], and [Router].
 #'
-#' @field error Error handler, see `set_error()`.
+#' @field error Function /// Optional. \cr
+#'              Error handler, see `set_error()`. \cr
+#'              Must be a function that accepts the request, the response, \cr
+#'              and the error. \cr
+#'              On a router, `NULL` (the default) uses the handler of the \cr
+#'              router it is mounted on, or the app's.
 #' @field get Register a route handler for HTTP GET requests. See
 #'   [routing-http-methods].
 #' @field put Register a route handler for HTTP PUT requests. See
@@ -175,7 +180,6 @@ NULL
 Routing <- R6::R6Class(
   "Routing",
   public = list(
-    error = NULL,
     get = NULL,
     put = NULL,
     patch = NULL,
@@ -473,11 +477,18 @@ Routing <- R6::R6Class(
     #'   The engine to render templates with.
     #'
     engine = function(engine) {
-      if (!is_renderer_obj(engine)) {
+      if (!inherits(engine, "renderer")) {
         engine <- as_renderer(engine)
       }
 
-      self$use(engine)
+      if (private$.is_router) {
+        .globals$errorLog$log(
+          "Cannot pass renderer to `Router`, only to `Ambiorix`"
+        )
+        return(invisible(self))
+      }
+
+      .globals$renderer <- engine
       invisible(self)
     },
     #' @details Use a router or middleware
@@ -696,6 +707,23 @@ Routing <- R6::R6Class(
     }
   ),
   active = list(
+    error = function(handler) {
+      if (missing(handler)) {
+        return(private$.error)
+      }
+
+      # `NULL` on a router: fall back to the router it is mounted on
+      unset <- is.null(handler) && private$.is_router
+
+      if (!unset && !is_error_handler(handler)) {
+        stop(
+          "`error` must be a function that accepts: `req`, `res` and `error`",
+          call. = FALSE
+        )
+      }
+
+      private$.error <- handler
+    },
     basepath = function(path) {
       if (!missing(path)) {
         private$.basepath <- path
@@ -719,6 +747,7 @@ Routing <- R6::R6Class(
   ),
   private = list(
     .basepath = "/",
+    .error = NULL,
     .is_router = FALSE,
     .routes = list(),
     .static = list(),
@@ -787,21 +816,13 @@ Routing <- R6::R6Class(
         private$.routers <- append(private$.routers, use)
       }
 
-      if (is_renderer_obj(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
-      if (is_renderer_obj(use)) {
+      if (inherits(use, "renderer")) {
         .Deprecated(
           "engine",
           package = "ambiorix",
           msg = "Use `engine` instead of `use` for custom renderers."
         )
-        .globals$renderer <- use
-        return(invisible(self))
+        return(self$engine(use))
       }
 
       if (is_cookie_parser(use) && private$.is_router) {
@@ -879,6 +900,12 @@ Routing <- R6::R6Class(
             assert_that(not_missing(handler))
             assert_that(is_handler(handler))
             assert_that(is.null(docs) || is_openapi_docs(docs))
+            if (!is.null(error) && !is_error_handler(error)) {
+              stop(
+                "`error` must be a function that accepts: `req`, `res` and `error`",
+                call. = FALSE
+              )
+            }
 
             expr <- substitute(middleware)
 
@@ -891,9 +918,7 @@ Routing <- R6::R6Class(
               all(
                 vapply(
                   X = middleware,
-                  FUN = function(fn) {
-                    is.function(fn) && is_handler(fn)
-                  },
+                  FUN = is_handler,
                   FUN.VALUE = logical(1)
                 )
               ),

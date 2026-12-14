@@ -252,7 +252,7 @@ print.ambiorix_middleware <- function(x, ...) {
 #' @return Object of class "pathToPattern".
 #' @export
 as_path_to_pattern <- function(path) {
-  assert_that(is_function(path))
+  assert_that(is.function(path))
 
   structure(
     path,

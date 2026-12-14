@@ -47,18 +47,6 @@ if(interactive())
 \section{Super class}{
 \code{\link[ambiorix:Routing]{Routing}} -> \code{Router}
 }
-\section{Public fields}{
-  \if{html}{\out{<div class="r6-fields">}}
-  \describe{
-    \item{\code{error}}{Function /// Optional. \cr
-Error handler for the router's routes. \cr
-Must be a function that accepts the request, the response, \cr
-and the error. \cr
-\code{NULL} (the default) uses the handler of the router it is \cr
-mounted on, or the app's. See \code{set_error()}.}
-  }
-  \if{html}{\out{</div>}}
-}
 \section{Methods}{
 \subsection{Public methods}{
   \itemize{

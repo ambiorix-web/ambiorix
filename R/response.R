@@ -311,6 +311,9 @@ Response <- R6::R6Class(
     #'
     send_file = function(file) {
       assert_that(not_missing(file))
+      if (!file.exists(file)) {
+        stop(sprintf("Cannot find %s", file), call. = FALSE)
+      }
 
       body <- readBin(
         con = file,
@@ -365,7 +368,9 @@ Response <- R6::R6Class(
     #'
     render = function(file, data = list()) {
       assert_that(not_missing(file))
-      assert_that(has_file(file))
+      if (!file.exists(file)) {
+        stop(sprintf("Cannot find %s", file), call. = FALSE)
+      }
 
       response(
         body = private$.render_template(file, data),
