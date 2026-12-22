@@ -1,16 +1,3 @@
-# the events logged while `code` runs
-logged <- function(code, ...) {
-  events <- list()
-  old <- options(
-    ambiorix.log.sink = function(event) events[[length(events) + 1L]] <<- event,
-    ...
-  )
-  on.exit(options(old))
-
-  code
-  events
-}
-
 test_that("an event carries its level, message and fields", {
   events <- logged(out <- log_info("hello", user = 2L, tags = c("a", "b")))
 
