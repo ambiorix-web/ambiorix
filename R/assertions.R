@@ -48,17 +48,6 @@ assertthat::on_failure(is_error_handler) <- function(call, env) {
   "`handler` must be a function that accepts: `req`, `res` and `error`"
 }
 
-is_logger <- function(x) {
-  inherits(x, "Logger")
-}
-
-assertthat::on_failure(is_logger) <- function(call, env) {
-  sprintf(
-    "%s must be an object of class `Logger` from the `log` package",
-    deparse(call$x)
-  )
-}
-
 is_string <- function(x) {
   is.character(x) && length(x) == 1L
 }

@@ -1,129 +1,179 @@
-#' Log Predicate
+#' Log
 #'
-#' Log predicate to bridge the previous log with the new
-#' [log::Logger] package.
+#' Log an event: a message and any number of named fields. Ambiorix logs
+#' through the same functions, so the events of an application and those of
+#' the server share a format and a destination.
 #'
-#' @noRd
-#' @keywords internal
-logPredicate <- function(log) {
-  function() log
-}
-
-#' Logger
+#' @param msg String /// Required. \cr
+#'            The message.
 #'
-#' Returns a new logger using the `log` package.
+#' @param ... Named values /// Optional. \cr
+#'            Fields of the event, e.g. `user = 2L`.
 #'
-#' @param prefix String /// Optional. \cr
-#'               String to prefix all log messages. \cr
-#'               Defaults to `">"`.
+#' @section Options:
+#' - `ambiorix.log.level`: the lowest level to log, one of `"DEBUG"`,
+#'   `"INFO"` (default), `"WARN"` or `"ERROR"`.
+#' - `ambiorix.log.format`: how an event is printed, `"pretty"` (default) or
+#'   `"json"`, see [format_log()].
+#' - `ambiorix.log.sink`: a function that accepts an event and writes it
+#'   somewhere. Defaults to printing the event formatted by [format_log()].
 #'
-#' @param write Logical /// Optional. \cr
-#'              Whether to write the log to the `file`. Either `FALSE`
-#'              (default) or `TRUE`.
-#'
-#' @param file String /// Optional. \cr
-#'             Name of the file to dump the logs to, only used if `write` is
-#'             `TRUE`. \cr
-#'             Defaults to `"ambiorix.log"`.
-#'
-#' @param sep String /// Optional. \cr
-#'            Separator between `prefix` and other flags and messages. \cr
-#'            Defaults to `""`.
+#' Nothing is logged by an application created with
+#' `Ambiorix$new(log = FALSE)`.
 #'
 #' @examples
-#' log <- new_log()
-#' log$log("Hello world")
+#' log_info("Listing users")
+#' log_warn("Slow query", table = "users", duration_ms = 1200)
 #'
-#' @return An R& of class `log::Logger`.
+#' # one JSON object per line:
+#' options(ambiorix.log.format = "json")
+#' log_error("Could not reach the database", host = "db.internal")
+#'
+#' # write to a file instead:
+#' file <- tempfile(fileext = ".log")
+#' options(
+#'   ambiorix.log.sink = function(event) {
+#'     cat(format_log(event), "\n", sep = "", file = file, append = TRUE)
+#'   }
+#' )
+#' log_info("Written to a file")
+#' readLines(file)
+#'
+#' options(ambiorix.log.format = NULL, ambiorix.log.sink = NULL)
+#'
+#' @return The event (invisibly): a named list of `time`, `level`, `msg` and
+#' the fields. `NULL` when the event is not logged.
+#'
+#' @name log
+#' @export
+log_debug <- function(msg, ...) {
+  log_event("DEBUG", msg, ...)
+}
+
+#' @rdname log
+#' @export
+log_info <- function(msg, ...) {
+  log_event("INFO", msg, ...)
+}
+
+#' @rdname log
+#' @export
+log_warn <- function(msg, ...) {
+  log_event("WARN", msg, ...)
+}
+
+#' @rdname log
+#' @export
+log_error <- function(msg, ...) {
+  log_event("ERROR", msg, ...)
+}
+
+#' @keywords internal
+#' @noRd
+log_event <- function(level, msg, ...) {
+  assert_that(not_missing(msg))
+  assert_that(is_string(msg))
+
+  levels <- c("DEBUG", "INFO", "WARN", "ERROR")
+  threshold <- match(getOption("ambiorix.log.level", "INFO"), levels)
+  if (is.na(threshold)) {
+    stop(
+      "The `ambiorix.log.level` option must be one of: ",
+      toString(dQuote(levels, FALSE))
+    )
+  }
+
+  if (!.globals$log || match(level, levels) < threshold) {
+    return(invisible())
+  }
+
+  fields <- list(...)
+  if (sum(nzchar(names(fields))) != length(fields)) {
+    stop("Every field passed in `...` must be named")
+  }
+
+  event <- c(list(time = Sys.time(), level = level, msg = msg), fields)
+
+  sink <- getOption(
+    "ambiorix.log.sink",
+    function(event) writeLines(format_log(event))
+  )
+  sink(event)
+
+  invisible(event)
+}
+
+#' Format a log event
+#'
+#' Format an event logged by [log_info()] and the like into a line of text.
+#' Useful in a custom `ambiorix.log.sink`.
+#'
+#' @param event Named list /// Required. \cr
+#'              The event: `time`, `level`, `msg` and the fields.
+#'
+#' @param format String /// Optional. \cr
+#'               Either `"pretty"`, for people, or `"json"`, for machines. \cr
+#'               Defaults to the `ambiorix.log.format` option, `"pretty"`.
+#'
+#' @examples
+#' event <- log_info("Listing users", page = 2L)
+#'
+#' format_log(event)
+#' format_log(event, format = "json")
+#'
+#' @return A string. The time is written as in RFC 3339.
 #'
 #' @export
-new_log <- function(
-  prefix = ">",
-  write = FALSE,
-  file = "ambiorix.log",
-  sep = ""
+format_log <- function(
+  event,
+  format = getOption("ambiorix.log.format", "pretty")
 ) {
-  log::Logger$new(
-    prefix = prefix,
-    write = write,
-    file = file,
-    sep = sep
-  )$date()$time()
-}
+  assert_that(not_missing(event))
+  json <- match.arg(format, c("pretty", "json")) == "json"
 
-#' Customise logs
-#'
-#' Customise the internal logs used by Ambiorix.
-#'
-#' @param log Logger /// Required. \cr
-#'            An object of class `Logger`, see [log::Logger].
-#'
-#' @name set_log
-#' @return The `log` object.
-#' @examples
-#' # define custom loggers:
-#' info_logger <- log::Logger$new("INFO")
-#' success_logger <- log::Logger$new("SUCCESS")
-#' error_logger <- log::Logger$new("ERROR")
-#'
-#' info_logger$log("This is an info message.")
-#' success_logger$log("This is a success message.")
-#' error_logger$log("This is an error message.")
-#'
-#' # set custom loggers for Ambiorix:
-#' set_log_info(info_logger)
-#' set_log_success(success_logger)
-#' set_log_error(error_logger)
-#' @export
-set_log_info <- function(log) {
-  assert_that(not_missing(log))
-  assert_that(is_logger(log))
+  # `%z` is +0300, RFC 3339 wants +03:00
+  event$time <- sub(
+    "(\\d{2})$",
+    ":\\1",
+    format(
+      event$time,
+      if (json) "%Y-%m-%dT%H:%M:%S%z" else "%Y-%m-%d %H:%M:%S%z"
+    )
+  )
 
-  .globals$infoLog <- log
-}
+  if (json) {
+    return(yyjsonr::write_json_str(event, auto_unbox = TRUE))
+  }
 
-#' @rdname set_log
-#' @export
-set_log_success <- function(log) {
-  assert_that(not_missing(log))
-  assert_that(is_logger(log))
+  symbol <- switch(
+    EXPR = event$level,
+    DEBUG = cli::col_grey(cli::symbol$bullet),
+    INFO = cli::col_blue(cli::symbol$info),
+    WARN = cli::col_yellow(cli::symbol$warning),
+    ERROR = cli::col_red(cli::symbol$cross)
+  )
 
-  .globals$successLog <- log
-}
+  fields <- event[setdiff(names(event), c("time", "level", "msg"))]
+  values <- vapply(
+    fields,
+    function(value) {
+      value <- paste(as.character(value), collapse = ",")
+      if (grepl("[[:space:]=\"]", value) || !nzchar(value)) {
+        value <- encodeString(value, quote = "\"")
+      }
+      value
+    },
+    character(1L)
+  )
 
-#' @rdname set_log
-#' @export
-set_log_error <- function(log) {
-  assert_that(not_missing(log))
-  assert_that(is_logger(log))
-
-  .globals$errorLog <- log
-}
-
-#' CLI symbols
-#'
-#' CLI Symbols for log
-#'
-#' @keywords internal
-#' @noRd
-success <- function() {
-  cli::col_green(cli::symbol$tick)
-}
-
-#' @keywords internal
-#' @noRd
-error <- function() {
-  cli::col_red(cli::symbol$cross)
-}
-
-#' @keywords internal
-#' @noRd
-info <- function() {
-  cli::col_blue(cli::symbol$info)
-}
-
-#' @keywords internal
-#' @noRd
-warn <- function() {
-  cli::col_yellow(cli::symbol$warning)
+  paste(
+    c(
+      event$time,
+      formatC(event$level, width = -5L),
+      symbol,
+      event$msg,
+      if (length(fields)) paste0(names(fields), "=", values)
+    ),
+    collapse = " "
+  )
 }
