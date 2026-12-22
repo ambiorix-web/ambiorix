@@ -1,16 +1,130 @@
-test_that("log", {
-  l <- new_log()
-  l$log("hello")
+# the events logged while `code` runs
+logged <- function(code, ...) {
+  events <- list()
+  old <- options(
+    ambiorix.log.sink = function(event) events[[length(events) + 1L]] <<- event,
+    ...
+  )
+  on.exit(options(old))
 
-  expect_snapshot(success())
-  expect_snapshot(error())
-  expect_snapshot(info())
-  expect_snapshot(warn())
+  code
+  events
+}
 
-  set_log_error(l)
-  set_log_success(l)
-  set_log_info(l)
-  expect_equal(.globals$successLog, l)
-  expect_equal(.globals$infoLog, l)
-  expect_equal(.globals$errorLog, l)
+test_that("an event carries its level, message and fields", {
+  events <- logged(out <- log_info("hello", user = 2L, tags = c("a", "b")))
+
+  expect_identical(events, list(out))
+  expect_s3_class(out$time, "POSIXct")
+  expect_identical(
+    out[-1L],
+    list(level = "INFO", msg = "hello", user = 2L, tags = c("a", "b"))
+  )
+
+  expect_error(log_info("hello", 2L), "must be named")
+  expect_error(log_info(1L), "must be a string")
+})
+
+test_that("events below the level are not logged", {
+  events <- logged({
+    expect_null(log_debug("hidden"))
+    log_info("shown")
+  })
+  expect_identical(vapply(events, `[[`, "", "msg"), "shown")
+
+  events <- logged(
+    {
+      log_warn("hidden")
+      log_error("shown")
+    },
+    ambiorix.log.level = "ERROR"
+  )
+  expect_identical(vapply(events, `[[`, "", "level"), "ERROR")
+
+  expect_error(
+    logged(log_info("hello"), ambiorix.log.level = "LOUD"),
+    "ambiorix.log.level"
+  )
+})
+
+test_that("nothing is logged by an app created with `log = FALSE`", {
+  on.exit(.globals$log <- TRUE)
+
+  Ambiorix$new(log = FALSE)
+  expect_length(logged(log_error("hidden")), 0L)
+
+  expect_error(Ambiorix$new(log = "no"), "`TRUE` or `FALSE`")
+})
+
+test_that("an event is formatted for people and for machines", {
+  old <- options(cli.num_colors = 1L, cli.unicode = FALSE)
+  on.exit(options(old))
+
+  event <- list(
+    time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
+    level = "WARN",
+    msg = "request",
+    path = "/members/1",
+    status = 404L,
+    note = "not here"
+  )
+
+  expect_identical(
+    format_log(event, "pretty"),
+    paste(
+      "2025-01-03 13:53:58+03:00 WARN  ! request",
+      "path=/members/1 status=404 note=\"not here\""
+    )
+  )
+  expect_identical(
+    format_log(event, "json"),
+    paste0(
+      "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"WARN\",",
+      "\"msg\":\"request\",\"path\":\"/members/1\",\"status\":404,",
+      "\"note\":\"not here\"}"
+    )
+  )
+
+  options(ambiorix.log.format = "json")
+  expect_output(log_info("hello"), "\"msg\":\"hello\"", fixed = TRUE)
+})
+
+test_that("a request is logged once it is answered", {
+  app <- Ambiorix$new()
+  app$get("/", function(req, res) res$send("ok"))
+  app$get("/error", function(req, res) stop("boom"))
+  app$get("/async", function(req, res) {
+    promises::then(promises::promise_resolve(1L), function(value) res$send("ok"))
+  })
+  private <- app$.__enclos_env__$private
+  private$.compile()
+
+  events <- logged({
+    private$.call(mockRequest()$body)
+    private$.call(mockRequest(path = "/nope")$body)
+    private$.call(mockRequest(path = "/error")$body)
+  })
+
+  expect_identical(
+    vapply(
+      events,
+      function(event) paste(event$level, event$msg, event$path, event$status),
+      ""
+    ),
+    c(
+      "INFO request / 200",
+      "WARN request /nope 404",
+      "ERROR boom /error ",
+      "ERROR request /error 500"
+    )
+  )
+  expect_identical(events[[1L]]$method, "GET")
+  expect_true(is.integer(events[[1L]]$duration_ms))
+
+  events <- logged({
+    out <- private$.call(mockRequest(path = "/async")$body)
+    expect_true(promises::is.promise(out))
+    while (!later::loop_empty()) later::run_now()
+  })
+  expect_identical(events[[1L]]$status, 200L)
 })

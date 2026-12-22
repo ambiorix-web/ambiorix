@@ -93,7 +93,7 @@ test_that("an error in or after an async middleware is answered by the error han
     res$send(conditionMessage(error))
   }
 
-  expect_message(resp <- call_async(rejects), "boom")
+  expect_output(resp <- call_async(rejects), "ERROR . boom")
   expect_equal(resp$status, 500L)
   expect_equal(resp$body, "boom")
 
