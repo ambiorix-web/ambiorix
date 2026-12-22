@@ -42,7 +42,7 @@
 #' options(ambiorix.log.format = NULL, ambiorix.log.sink = NULL)
 #'
 #' @return The event (invisibly): a named list of `time`, `level`, `msg` and
-#' the fields. `NULL` when the event is not logged.
+#' `fields`. `NULL` when the event is not logged.
 #'
 #' @name log
 #' @export
@@ -92,7 +92,17 @@ log_event <- function(level, msg, ...) {
     stop("Every field passed in `...` must be named")
   }
 
-  event <- c(list(time = Sys.time(), level = level, msg = msg), fields)
+  dupes <- unique(names(fields)[duplicated(names(fields))])
+  if (length(dupes)) {
+    stop("Duplicate field names in `...`: ", toString(dQuote(dupes, FALSE)))
+  }
+
+  event <- list(
+    time = Sys.time(),
+    level = level,
+    msg = msg,
+    fields = fields
+  )
 
   sink <- getOption(
     "ambiorix.log.sink",
@@ -109,7 +119,7 @@ log_event <- function(level, msg, ...) {
 #' Useful in a custom `ambiorix.log.sink`.
 #'
 #' @param event Named list /// Required. \cr
-#'              The event: `time`, `level`, `msg` and the fields.
+#'              The event: `time`, `level`, `msg` and `fields`.
 #'
 #' @param format String /// Optional. \cr
 #'               Either `"pretty"`, for people, or `"json"`, for machines. \cr
@@ -149,6 +159,9 @@ format_log <- function(
   )
 
   if (json) {
+    if (!length(event$fields)) {
+      event$fields <- NULL
+    }
     return(yyjsonr::write_json_str(event, auto_unbox = TRUE))
   }
 
@@ -169,7 +182,7 @@ format_log <- function(
     )
   }
 
-  fields <- event[setdiff(names(event), c("time", "level", "msg"))]
+  fields <- event$fields
   values <- vapply(
     fields,
     function(value) {

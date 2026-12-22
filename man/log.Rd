@@ -25,7 +25,7 @@ Fields of the event, e.g. \code{user = 2L}.}
 }
 \value{
 The event (invisibly): a named list of \code{time}, \code{level}, \code{msg} and
-the fields. \code{NULL} when the event is not logged.
+\code{fields}. \code{NULL} when the event is not logged.
 }
 \description{
 Log an event: a message and any number of named fields. Ambiorix logs

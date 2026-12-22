@@ -5,10 +5,15 @@ test_that("an event carries its level, message and fields", {
   expect_s3_class(out$time, "POSIXct")
   expect_identical(
     out[-1L],
-    list(level = "INFO", msg = "hello", user = 2L, tags = c("a", "b"))
+    list(
+      level = "INFO",
+      msg = "hello",
+      fields = list(user = 2L, tags = c("a", "b"))
+    )
   )
 
   expect_error(log_info("hello", 2L), "must be named")
+  expect_error(log_info("hello", id = 1L, id = 2L), "Duplicate field names")
   expect_error(log_info(1L), "must be a string")
 })
 
@@ -51,25 +56,40 @@ test_that("an event is formatted for people and for machines", {
     time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
     level = "WARN",
     msg = "request",
-    path = "/members/1",
-    status = 404L,
-    note = "not here"
+    fields = list(
+      path = "/members/1",
+      status = 404L,
+      note = "not here",
+      time = 42L,
+      level = "L2"
+    )
   )
 
   expect_identical(
     format_log(event, "pretty"),
     paste(
       "2025-01-03 13:53:58+03:00 WARN  ! request",
-      "path=/members/1 status=404 note=\"not here\""
+      "path=/members/1 status=404 note=\"not here\" time=42 level=L2"
     )
   )
   expect_identical(
     format_log(event, "json"),
     paste0(
       "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"WARN\",",
-      "\"msg\":\"request\",\"path\":\"/members/1\",\"status\":404,",
-      "\"note\":\"not here\"}"
+      "\"msg\":\"request\",\"fields\":{\"path\":\"/members/1\",\"status\":404,",
+      "\"note\":\"not here\",\"time\":42,\"level\":\"L2\"}}"
     )
+  )
+
+  bare <- list(
+    time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
+    level = "INFO",
+    msg = "hello",
+    fields = list()
+  )
+  expect_identical(
+    format_log(bare, "json"),
+    "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"INFO\",\"msg\":\"hello\"}"
   )
 
   old_format <- options(ambiorix.log.format = "json")
@@ -117,7 +137,14 @@ test_that("a request is logged once it is answered", {
   expect_identical(
     vapply(
       events,
-      function(event) paste(event$level, event$msg, event$path, event$status),
+      function(event) {
+        paste(
+          event$level,
+          event$msg,
+          event$fields$path,
+          event$fields$status
+        )
+      },
       ""
     ),
     c(
@@ -127,8 +154,8 @@ test_that("a request is logged once it is answered", {
       "ERROR request /error 500"
     )
   )
-  expect_identical(events[[1L]]$method, "GET")
-  expect_true(is.integer(events[[1L]]$duration_ms))
+  expect_identical(events[[1L]]$fields$method, "GET")
+  expect_true(is.integer(events[[1L]]$fields$duration_ms))
 
   events <- logged({
     out <- private$.call(mockRequest(path = "/async")$body)
@@ -137,5 +164,5 @@ test_that("a request is logged once it is answered", {
       later::run_now()
     }
   })
-  expect_identical(events[[1L]]$status, 200L)
+  expect_identical(events[[1L]]$fields$status, 200L)
 })

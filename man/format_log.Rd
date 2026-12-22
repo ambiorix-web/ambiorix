@@ -12,7 +12,7 @@ format_log(
 }
 \arguments{
 \item{event}{Named list /// Required. \cr
-The event: \code{time}, \code{level}, \code{msg} and the fields.}
+The event: \code{time}, \code{level}, \code{msg} and \code{fields}.}
 
 \item{format}{String /// Optional. \cr
 Either \code{"pretty"}, for people, or \code{"json"}, for machines. \cr
