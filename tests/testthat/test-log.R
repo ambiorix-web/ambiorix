@@ -85,7 +85,8 @@ test_that("an event is formatted for people and for machines", {
     )
   )
 
-  options(ambiorix.log.format = "json")
+  old_format <- options(ambiorix.log.format = "json")
+  on.exit(options(old_format), add = TRUE)
   expect_output(log_info("hello"), "\"msg\":\"hello\"", fixed = TRUE)
 })
 
@@ -94,7 +95,9 @@ test_that("a request is logged once it is answered", {
   app$get("/", function(req, res) res$send("ok"))
   app$get("/error", function(req, res) stop("boom"))
   app$get("/async", function(req, res) {
-    promises::then(promises::promise_resolve(1L), function(value) res$send("ok"))
+    promises::then(promises::promise_resolve(1L), function(value) {
+      res$send("ok")
+    })
   })
   private <- app$.__enclos_env__$private
   private$.compile()
@@ -124,7 +127,9 @@ test_that("a request is logged once it is answered", {
   events <- logged({
     out <- private$.call(mockRequest(path = "/async")$body)
     expect_true(promises::is.promise(out))
-    while (!later::loop_empty()) later::run_now()
+    while (!later::loop_empty()) {
+      later::run_now()
+    }
   })
   expect_identical(events[[1L]]$status, 200L)
 })

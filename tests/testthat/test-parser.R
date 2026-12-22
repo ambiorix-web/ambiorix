@@ -90,8 +90,8 @@ test_that("parse_json works correctly", {
   custom_parser <- function(body, ...) {
     list(custom = "parsed", raw_length = length(body))
   }
-  old_option <- getOption("AMBIORIX_JSON_PARSER")
-  options(AMBIORIX_JSON_PARSER = custom_parser)
+  old <- options(AMBIORIX_JSON_PARSER = custom_parser)
+  on.exit(options(old), add = TRUE)
 
   req <- mockRequest()
   req$rook.input <- list(
@@ -101,9 +101,6 @@ test_that("parse_json works correctly", {
   result <- parse_json(req)
   expect_equal(result$custom, "parsed")
   expect_equal(result$raw_length, nchar('{"test": "data"}'))
-
-  # restore original option
-  options(AMBIORIX_JSON_PARSER = old_option)
 })
 
 test_that("parse_form_urlencoded works correctly", {
@@ -163,8 +160,8 @@ test_that("parse_form_urlencoded works correctly", {
   custom_parser <- function(body, ...) {
     list(custom = "form_parsed", body_length = length(body))
   }
-  old_option <- getOption("AMBIORIX_FORM_URLENCODED_PARSER")
-  options(AMBIORIX_FORM_URLENCODED_PARSER = custom_parser)
+  old <- options(AMBIORIX_FORM_URLENCODED_PARSER = custom_parser)
+  on.exit(options(old), add = TRUE)
 
   req <- mockRequest()
   req$rook.input <- list(
@@ -174,9 +171,6 @@ test_that("parse_form_urlencoded works correctly", {
   result <- parse_form_urlencoded(req)
   expect_equal(result$custom, "form_parsed")
   expect_equal(result$body_length, nchar("test=data"))
-
-  # restore original option
-  options(AMBIORIX_FORM_URLENCODED_PARSER = old_option)
 })
 
 test_that("parse_multipart works correctly", {
@@ -257,8 +251,8 @@ test_that("parse_multipart works correctly", {
   custom_parser <- function(body, content_type, ...) {
     list(custom = "multipart_parsed", content_type = content_type)
   }
-  old_option <- getOption("AMBIORIX_MULTIPART_FORM_DATA_PARSER")
-  options(AMBIORIX_MULTIPART_FORM_DATA_PARSER = custom_parser)
+  old <- options(AMBIORIX_MULTIPART_FORM_DATA_PARSER = custom_parser)
+  on.exit(options(old), add = TRUE)
 
   req <- mockRequest()
   req$rook.input <- list(
@@ -269,7 +263,4 @@ test_that("parse_multipart works correctly", {
   result <- parse_multipart(req)
   expect_equal(result$custom, "multipart_parsed")
   expect_equal(result$content_type, "multipart/form-data; boundary=test")
-
-  # restore original option
-  options(AMBIORIX_MULTIPART_FORM_DATA_PARSER = old_option)
 })
