@@ -2,6 +2,38 @@
 
 **Breaking Changes**
 
+- The server is [mongoose](https://github.com/devOpifex/mongoose), in place
+  of httpuv: it runs the event loop, matches the routes, serves the static
+  files, and parses forms, queries and cookies. R 4.4.0 or later is required.
+- Paths are no longer regular expressions: everything but a `:param` segment
+  is matched literally, so `/file.json` no longer matches `/fileXjson`, and
+  `/users/.+` matches nothing. A path that looks like one warns when it is
+  registered. `as_path_to_pattern()` is removed.
+- `forward()` is deprecated: one route answers a request. A middleware that
+  returns it still carries on, as with `NULL`; in a handler it is an error,
+  call the other handler instead.
+- `app$stop()` and `stop_all()` are deprecated and do nothing: interrupt
+  `app$start()` to stop the server.
+- The websocket is served at `/ws`, not at every path. Copies of
+  `ambiorix.js` must be refreshed with `copy_websocket_client()`, and other
+  clients pointed to `/ws`. `get_websocket_clients()` no longer returns
+  clients that left.
+- `app$websocket` takes a function of `ws` and `message`, called with each
+  message, in place of one that registers `ws$onMessage()` callbacks. `ws` is
+  the `mongoose::Connection`: answer with `mongoose::send(ws, "...")`.
+- Response cookies are written by mongoose: their values are percent-encoded,
+  so a `;` can no longer add attributes, and `SameSite=Lax` is sent unless
+  `same_site` says otherwise. `same_site = "None"` requires `secure = TRUE`.
+- An error handler must return its response, not a promise of one. Every
+  error a route raises is now logged, whatever its error handler does.
+- A route is matched before a static file, where the file used to win, and
+  a directory can no longer be served at `/`.
+- `Request` lost its `rook.*` and `httpuv.*` fields, and `req$body` is the
+  `mongoose::Request`.
+- An empty form field is `""`, where it was `NA`, and a cookie with an empty
+  value is kept. Cookie values are percent-decoded. The `content_type` of an
+  uploaded file is told from its extension.
+- A malformed query string is answered with a `400`.
 - `parse_json()` no longer collapses JSON into data frames or matrices:
   `obj_of_arrs_to_df`, `arr_of_objs_to_df`, and `arr_of_arrs_to_matrix` are
   now off by default, so a body keeps the structure it was sent with — an
@@ -36,8 +68,7 @@
   with `org = "acme"` and the rest of the path dropped. A trailing slash
   was only ever accepted after a parameter; `/users` never matched
   `/users/`, and a trailing slash in a registered path is ignored, as it
-  always was: `/users/:id/` is `/users/:id`. Use a regular expression,
-  e.g. `/users/.+`, to match across `/` on purpose.
+  always was: `/users/:id/` is `/users/:id`.
 - A `:token` in a router's basepath is matched at any depth: a router
   mounted on `Router$new("/orgs/:org")` had its routes compiled with the
   literal text `:org`, so none of them could be reached. Exact paths are
@@ -111,9 +142,6 @@
   the middleware of the app and of the routers, and before the request
   validation, the parameter middleware and the handler. It is the fourth
   argument, right before `docs`.
-- An asynchronous handler can `forward()`: a promise that resolves to
-  `forward()` moves on to the next matching route. It used to be answered
-  with *Must return a response*.
 - Printing an app or a router shows it as a tree: its middleware,
   parameter middleware, static directories, routes and websocket
   receivers, then the routers mounted on it, each with its own. Paths are

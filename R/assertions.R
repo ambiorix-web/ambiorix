@@ -14,6 +14,28 @@ assertthat::on_failure(valid_path) <- function(call, env) {
   paste0(deparse(call$x), " is not valid")
 }
 
+#' Warn About a Path Written as a Regular Expression
+#'
+#' Paths were regular expressions before mongoose matched them. One that still
+#' is would be matched literally, and so never: say so when it is registered.
+#'
+#' @param path String /// Required. \cr
+#'             The path of a route.
+#'
+#' @keywords internal
+#' @noRd
+warn_regex_path <- function(path) {
+  if (grepl("[][\\\\^|]|[.][*+]", path)) {
+    warning(
+      sprintf("Path \"%s\" looks like a regular expression: ", path),
+      "paths are matched literally, except for `:param` segments",
+      call. = FALSE
+    )
+  }
+
+  invisible(path)
+}
+
 not_missing <- function(x) {
   !missing(x)
 }

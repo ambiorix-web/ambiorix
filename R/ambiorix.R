@@ -66,7 +66,7 @@ Ambiorix <- R6::R6Class(
       .globals$successLog$predicate <- logPredicate(log)
 
       private$.host <- host
-      private$.port <- get_port(host, port)
+      private$.port <- get_port(port)
 
       self$not_found <- function(req, res) {
         response_404()
@@ -111,7 +111,7 @@ Ambiorix <- R6::R6Class(
     #'
     #' @param handler Function /// Required. \cr
     #'   A function that accepts the request and returns an object describing
-    #'   an httpuv response, e.g. [response()].
+    #'   a response, e.g. [response()].
     #'
     #' @examples
     #' app <- Ambiorix$new()
@@ -196,7 +196,7 @@ Ambiorix <- R6::R6Class(
         host <- private$.host
       }
 
-      port <- get_port(host, port)
+      port <- get_port(port)
 
       private$.register_openapi_routes()
 
@@ -208,70 +208,22 @@ Ambiorix <- R6::R6Class(
 
       private$.build_openapi()
 
-      private$.server <- httpuv::startServer(
-        host = host,
-        port = port,
-        app = list(
-          call = super$.call,
-          staticPaths = private$.static,
-          onWSOpen = super$websocket,
-          staticPathOptions = httpuv::staticPathOptions(
-            html_charset = "utf-8",
-            headers = list(
-              "X-UA-Compatible" = "IE=edge,chrome=1"
-            )
-          ),
-          onHeaders = function(req) {
-            size <- 0L
-            if (private$.limit <= 0) {
-              return(NULL)
-            }
+      app <- private$.as_mongoose()
 
-            if (length(req$CONTENT_LENGTH) > 0) {
-              size <- as.numeric(req$CONTENT_LENGTH)
-            } else if (length(req$HTTP_TRANSFER_ENCODING) > 0) {
-              size <- Inf
-            }
-
-            if (size > private$.limit) {
-              .globals$errorLog$log("Request size exceeded, see app$limit")
-
-              return(
-                response(
-                  "Maximum upload size exceeded",
-                  status = 413L,
-                  headers = list("Content-Type" = "text/plain")
-                )
-              )
-            }
-
-            return(NULL)
-          }
-        )
-      )
-
-      browser_host <- switch(
-        EXPR = host,
-        "0.0.0.0" = "127.0.0.1",
-        host
-      )
-
-      browser_url <- sprintf("http://%s:%s", browser_host, port)
-
-      .globals$successLog$log("Listening on", browser_url)
-
-      # runs
       private$.is_running <- TRUE
+      on.exit(private$.is_running <- FALSE)
 
-      # open
-      browse_ambiorix(open, browser_url)
+      # the first turn of the loop runs it, once the server listens
+      if (!isFALSE(open)) {
+        browser_host <- if (identical(host, "0.0.0.0")) "127.0.0.1" else host
+        cancel <- later::later(function() {
+          browse_ambiorix(open, sprintf("http://%s:%s", browser_host, port))
+        })
+        on.exit(cancel(), add = TRUE)
+      }
 
-      on.exit({
-        self$stop()
-      })
-
-      # continually process requests:
-      httpuv::service(timeoutMs = Inf)
+      # blocks until interrupted
+      mongoose::run(app, host = host, port = port)
 
       invisible(self)
     },
@@ -416,8 +368,7 @@ Ambiorix <- R6::R6Class(
     #'   \cr
     #'   Defaults to `NULL`: a `400` whose body is
     #'   `list(error = "Invalid request", details = details)`. A handler of
-    #'   your own may prefer the more precise `422`; note that httpuv renders
-    #'   it as `422 Dunno`, since its reason phrases stop at RFC 2616.
+    #'   your own may prefer the more precise `422`.
     #'
     #' @param ui_path String /// Optional. \cr
     #'   Path at which the Swagger UI is served. \cr
@@ -554,23 +505,15 @@ Ambiorix <- R6::R6Class(
       invisible(self)
     },
     #' @details Stop
-    #' Stop the webserver.
+    #' Deprecated, does nothing: `start()` blocks until it is interrupted,
+    #' which stops the webserver and runs `on_stop`.
     stop = function() {
-      if (!private$.is_running) {
-        .globals$errorLog$log("Server not running")
-        return(invisible())
-      }
-
-      # run on stop
-      if (!is.null(self$on_stop)) {
-        self$on_stop()
-      }
-
-      private$.server$stop()
-      .globals$errorLog$log("Server stopped")
-
-      private$.is_running <- FALSE
-
+      .Deprecated(
+        msg = paste(
+          "`app$stop()` is deprecated and does nothing:",
+          "interrupt `app$start()` to stop the server."
+        )
+      )
       invisible(self)
     }
   ),
@@ -627,7 +570,6 @@ Ambiorix <- R6::R6Class(
     .on_stop = NULL,
     .host = "0.0.0.0",
     .port = 3000,
-    .server = NULL,
     .static = list(),
     .is_running = FALSE,
     .limit = 5 * 1024 * 1024,
@@ -656,6 +598,83 @@ Ambiorix <- R6::R6Class(
         receivers = super$get_receivers()
       )
       invisible(self)
+    },
+    # Assemble the `mongoose::App` that `start()` runs, from the compiled tree
+    .as_mongoose = function() {
+      app <- mongoose::App()
+
+      methods <- list(
+        GET = mongoose::GET,
+        POST = mongoose::POST,
+        PUT = mongoose::PUT,
+        PATCH = mongoose::PATCH,
+        DELETE = mongoose::DELETE,
+        OPTIONS = mongoose::OPTIONS
+      )
+
+      app <- mongoose::middleware(app, function(req) {
+        .globals$infoLog$log(req@method, "on", req@path)
+        open_request(req)
+      })
+
+      # mongoose takes the first match: the order they were compiled in
+      for (route in private$.compiled$routes) {
+        for (method in route$method) {
+          app <- methods[[method]](
+            app,
+            route$full_path,
+            as_mongoose_handler(route$handler),
+            middleware = lapply(private$.steps(route), as_mongoose_middleware),
+            on_error = as_mongoose_on_error(route$error)
+          )
+        }
+      }
+
+      for (i in seq_along(private$.static)) {
+        app <- mongoose::static(
+          app,
+          private$.static[[i]],
+          target = names(private$.static)[[i]]
+        )
+      }
+
+      # mongoose runs no middleware when no route matches
+      app <- mongoose::not_found(app, function(req) {
+        .globals$errorLog$log(req@method, "on", req@path, "- Not found")
+        req <- open_request(req)
+        if (inherits(req, "mongoose::Response")) {
+          return(req)
+        }
+        as_mongoose_handler(self$not_found)(req)
+      })
+
+      app <- mongoose::on_error(app, answer_error)
+
+      # `limit` turned off with 0: mongoose has no such value
+      limit <- if (private$.limit > 0) private$.limit else 2^52
+      app <- mongoose::max_body(app, limit)
+
+      app <- mongoose::on_stop(app, function() {
+        if (!is.null(self$on_stop)) {
+          self$on_stop()
+        }
+        # their connections went with the server
+        .globals$wsc <- list()
+        .globals$errorLog$log("Server stopped")
+      })
+
+      key <- function(ws) format(ws@id, scientific = FALSE)
+
+      mongoose::websocket(
+        app,
+        on_message = super$websocket,
+        on_open = function(ws, req) {
+          .globals$wsc[[key(ws)]] <- Websocket$new(ws)
+        },
+        on_close = function(ws) {
+          .globals$wsc[[key(ws)]] <- NULL
+        }
+      )
     },
     .make_path = function(path) {
       paste0(private$.basepath, path)

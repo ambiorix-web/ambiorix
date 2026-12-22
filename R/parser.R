@@ -14,7 +14,8 @@
 #'    process this further (eg. convert to data.frame). See the examples section.
 #' - `content_disposition`: Typically "form-data", indicating how the content
 #'    is meant to be handled.
-#' - `content_type`: MIME type of the uploaded file (e.g., "image/png" or "application/pdf").
+#' - `content_type`: MIME type of the uploaded file (e.g., "image/png" or "application/pdf"),
+#'    told from the extension of `filename`.
 #' - `name`: Name of the form input field.
 #' - `filename`: Original name of the uploaded file.
 #'
@@ -23,7 +24,7 @@
 #'
 #' ### Overriding Default Parser
 #'
-#' By default, `parse_multipart()` uses [webutils::parse_http()] internally.
+#' By default, `parse_multipart()` uses `mongoose::parse_multipart()` internally.
 #' You can override this globally by setting the `AMBIORIX_MULTIPART_FORM_DATA_PARSER` option:
 #'
 #' ```r
@@ -237,46 +238,75 @@
 #' @return Named list, or `NULL` when the request has no body.
 #' @export
 parse_multipart <- function(req, ...) {
-  on.exit(req$rook.input$rewind())
-  body <- req$rook.input$read()
+  body <- request_body(req)
   if (identical(body, raw())) {
     return(NULL)
   }
 
-  default <- function(body, content_type, ...) {
-    webutils::parse_http(
-      body = body,
-      content_type = content_type,
-      ...
-    )
-  }
-
   parser <- getOption(
     x = "AMBIORIX_MULTIPART_FORM_DATA_PARSER",
-    default = default
+    default = default_multipart_parser
   )
-  parsed <- parser(body = body, content_type = req$CONTENT_TYPE, ...)
 
-  if (!identical(parser, default)) {
-    return(parsed)
+  parser(body = body, content_type = request_content_type(req), ...)
+}
+
+#' Default Multipart Parser
+#'
+#' `mongoose::parse_multipart()`, with a file in the shape
+#' [parse_multipart()] documents. mongoose does not give the part's own
+#' `Content-Type`, so it is told from the file's extension.
+#'
+#' @noRd
+#' @keywords internal
+default_multipart_parser <- function(body, content_type, ...) {
+  # mongoose finds the boundary in the body, and no field without one
+  if (!grepl("boundary=", content_type %||% "", fixed = TRUE)) {
+    stop("The Content-Type has no boundary", call. = FALSE)
   }
 
-  raw_to_char <- function(x) rawToChar(as.raw(x))
+  fields <- mongoose::parse_multipart(mongoose::Request(body = body))
 
-  values <- lapply(
-    X = parsed,
-    FUN = function(item) {
-      # return files as is:
-      is_file <- "filename" %in% names(item)
-      if (is_file) {
-        return(item)
+  Map(
+    f = function(field, name) {
+      if (!is.list(field)) {
+        return(field)
       }
 
-      raw_to_char(item[["value"]])
-    }
+      list(
+        value = field$data,
+        content_disposition = "form-data",
+        content_type = mime::guess_type(field$filename),
+        name = name,
+        filename = field$filename
+      )
+    },
+    fields,
+    names(fields)
   )
+}
 
-  values
+#' Body and Content Type of a Request
+#'
+#' @param req Request /// Required. \cr
+#'            A [Request], or the `mongoose::Request` it wraps, `req$body`.
+#'
+#' @noRd
+#' @keywords internal
+request_body <- function(req) {
+  if (inherits(req, "Request")) {
+    req <- req$body
+  }
+
+  req@body
+}
+
+request_content_type <- function(req) {
+  if (inherits(req, "Request")) {
+    return(req$CONTENT_TYPE)
+  }
+
+  as.list(req@headers)[["content-type"]]
 }
 
 #' Parse application/x-www-form-urlencoded data
@@ -296,7 +326,7 @@ parse_multipart <- function(req, ...) {
 #'
 #' ### Overriding Default Parser
 #'
-#' By default, `parse_form_urlencoded()` uses [webutils::parse_http()].
+#' By default, `parse_form_urlencoded()` uses `mongoose::parse_urlencoded()`.
 #' You can override this globally by setting the `AMBIORIX_FORM_URLENCODED_PARSER` option:
 #'
 #' ```r
@@ -312,23 +342,25 @@ parse_multipart <- function(req, ...) {
 #' @return Named list, or `NULL` when the request has no body.
 #' @export
 parse_form_urlencoded <- function(req, ...) {
-  on.exit(req$rook.input$rewind())
-  body <- req$rook.input$read()
+  body <- request_body(req)
   if (identical(body, raw())) {
     return(NULL)
   }
 
-  default <- function(body, ...) {
-    webutils::parse_http(
-      body = body,
-      content_type = "application/x-www-form-urlencoded",
-      ...
-    )
-  }
-
-  parser <- getOption(x = "AMBIORIX_FORM_URLENCODED_PARSER", default = default)
+  parser <- getOption(
+    x = "AMBIORIX_FORM_URLENCODED_PARSER",
+    default = default_form_urlencoded_parser
+  )
 
   parser(body = body, ...)
+}
+
+#' Default Form Parser
+#'
+#' @noRd
+#' @keywords internal
+default_form_urlencoded_parser <- function(body, ...) {
+  mongoose::parse_urlencoded(mongoose::Request(body = body))
 }
 
 #' Parse application/json data
@@ -420,8 +452,7 @@ parse_form_urlencoded <- function(req, ...) {
 #' @seealso [parse_multipart()], [parse_form_urlencoded()]
 #' @export
 parse_json <- function(req, ...) {
-  on.exit(req$rook.input$rewind())
-  body <- req$rook.input$read()
+  body <- request_body(req)
   if (identical(body, raw())) {
     return(NULL)
   }

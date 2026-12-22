@@ -194,7 +194,10 @@ router it is mounted on, or the app's.}
 
     \item{\code{basepath}}{Basepath, read-only.}
 
-    \item{\code{websocket}}{Websocket handler.}
+    \item{\code{websocket}}{Function called with each websocket message, in place of
+the handlers registered with \code{receive()}: it accepts \code{ws}, the
+\code{mongoose::Connection} to \code{mongoose::send()} on, and \code{message}, a string,
+or raw for a binary message.}
   }
   \if{html}{\out{</div>}}
 }
@@ -327,8 +330,7 @@ It runs for every route under this router's basepath whose path has
 a \verb{:name} parameter, scoped like middleware, see \code{use()}. It runs after the
 middleware and the request validation, see \code{app$openapi()}, so
 \code{value} is the validated value when the route is documented, and
-right before the handler. A \code{forward()} runs it again for the next
-matching route. Return a response to answer the request there.
+right before the handler. Return a response to answer the request there.
 
 Return a promise to do slow work without blocking the server, as in
 a middleware, see \code{use()}: the handler waits for it.
@@ -525,7 +527,7 @@ of the chain, i.e. the remaining middleware, the request validation,
 the parameter middleware and the handler, waits for it, while other
 requests are answered. A promise that resolves to a response answers
 the request there; one that rejects is answered by the error handler,
-see \code{set_error()}. \cr
+see \code{set_error()}. The error handler itself may not return a promise. \cr
 The work runs in another R process, on a copy of \code{req} and \code{res}:
 what is set on them there is lost. Return the value from the worker
 and set it on \code{req} in the main process, as below.}

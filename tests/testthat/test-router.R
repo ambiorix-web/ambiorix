@@ -50,8 +50,6 @@ test_that("rlication", {
   app$use(r)
   expect_type(app$get_routes(), "list")
   expect_length(app$get_routes(), 8L)
-
-  stop_all()
 })
 
 test_that("a :token in a router's basepath is matched at any depth", {
@@ -76,11 +74,8 @@ test_that("a :token in a router's basepath is matched at any depth", {
   orgs$use(teams)
   app$use(orgs)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
   call <- function(path) {
-    private$.call(mockRequest(path = path)$body)$body
+    serve(app, mockRequest(path = path))$body
   }
 
   expect_equal(call("/orgs/acme/info"), "org acme")
@@ -90,8 +85,6 @@ test_that("a :token in a router's basepath is matched at any depth", {
   # a token matches one segment, never an empty one
   expect_equal(call("/orgs/acme/x/info"), "404: Not found")
   expect_equal(call("/orgs//info"), "404: Not found")
-
-  stop_all()
 })
 
 test_that("an exact path on a router beats a token on its parent", {
@@ -107,44 +100,11 @@ test_that("an exact path on a router beats a token on its parent", {
   })
   app$use(me)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
-  expect_equal(private$.call(mockRequest(path = "/users/me")$body)$body, "me")
+  expect_equal(serve(app, mockRequest(path = "/users/me"))$body, "me")
   expect_equal(
-    private$.call(mockRequest(path = "/users/1")$body)$body,
+    serve(app, mockRequest(path = "/users/1"))$body,
     "user 1"
   )
-
-  stop_all()
-})
-
-test_that("a custom path converter receives the full path", {
-  seen <- NULL
-  app <- Ambiorix$new()
-  app$use(as_path_to_pattern(function(path) {
-    seen <<- c(seen, path)
-    paste0("^", gsub(":[^/]+", "[^/]+", path), "$")
-  }))
-
-  orgs <- Router$new("/orgs/:org")
-  orgs$get("/info", function(req, res) res$send("ok"))
-  app$use(orgs)
-  app$get_routes()
-
-  expect_equal(seen, "/orgs/:org/info")
-
-  # the path as it is matched: no doubled or trailing `/`
-  seen <- NULL
-  users <- Router$new("/users/")
-  users$get("/", function(req, res) res$send("ok"))
-  app$use(users)
-  app$get_routes()
-
-  expect_true("/users" %in% seen)
-
-  .globals$pathToPattern <- NULL
-  stop_all()
 })
 
 test_that("a router's middleware runs for every route under its basepath", {
@@ -177,16 +137,12 @@ test_that("a router's middleware runs for every route under its basepath", {
   app$use(c)
   app$use(d)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-  call <- function(path) private$.call(mockRequest(path = path)$body)$body
+  call <- function(path) serve(app, mockRequest(path = path))$body
 
   expect_equal(call("/api/private"), "a > d")
   expect_equal(call("/api/health"), "a > d")
   expect_equal(call("/api/public/info"), "a > d")
   expect_equal(call("/app-route"), "d")
-
-  stop_all()
 })
 
 test_that("a basepath without a leading `/` is scoped like any other", {
@@ -207,14 +163,9 @@ test_that("a basepath without a leading `/` is scoped like any other", {
   })
   app$use(api)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
   # the app's middleware and param middleware run for the router's routes
-  resp <- private$.call(mockRequest(path = "/api/secret/1")$body)
+  resp <- serve(app, mockRequest(path = "/api/secret/1"))
   expect_equal(resp$body, "app > api > param:1")
-
-  stop_all()
 })
 
 test_that("a route with fewer parameters is tried first", {
@@ -225,18 +176,13 @@ test_that("a route with fewer parameters is tried first", {
   app$get("/users/:id/posts", function(req, res) res$send("one"))
   app$get("/u/:id/:tab", function(req, res) res$send("two"))
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
   call <- function(path) {
-    private$.call(mockRequest(path = path)$body)$body
+    serve(app, mockRequest(path = path))$body
   }
 
   expect_equal(call("/users/1/posts"), "one")
   expect_equal(call("/u/1/settings"), "two")
   expect_equal(call("/x/y/z"), "three")
-
-  stop_all()
 })
 
 test_that("a router's middleware runs under a :token basepath", {
@@ -277,13 +223,8 @@ test_that("a router's middleware runs under a :token basepath", {
   app$use(orgs)
   app$use(orgsx)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
-  resp <- private$.call(mockRequest(path = "/orgs/acme/teams/core/info")$body)
+  resp <- serve(app, mockRequest(path = "/orgs/acme/teams/core/info"))
   expect_equal(resp$body, "app > orgs > teams")
-
-  stop_all()
 })
 
 test_that("a router mounted in two places answers at both", {
@@ -299,23 +240,18 @@ test_that("a router mounted in two places answers at both", {
   app$use(api)
   app$use(status)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
   expect_equal(
-    private$.call(mockRequest(path = "/status/ping")$body)$body,
+    serve(app, mockRequest(path = "/status/ping"))$body,
     "pong"
   )
   expect_equal(
-    private$.call(mockRequest(path = "/api/status/ping")$body)$body,
+    serve(app, mockRequest(path = "/api/status/ping"))$body,
     "pong"
   )
 
   # compiling does not touch the router's own routes
   own <- status$.__enclos_env__$private$.routes[[1]]
-  expect_null(own$pattern)
-
-  stop_all()
+  expect_null(own$full_path)
 })
 
 test_that("a parameter middleware runs after the middleware, for mounted routers too", {
@@ -361,11 +297,8 @@ test_that("a parameter middleware runs after the middleware, for mounted routers
   app$use(orgs)
   app$use(other)
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
   call <- function(path) {
-    private$.call(mockRequest(path = path)$body)$body
+    serve(app, mockRequest(path = path))$body
   }
 
   expect_equal(
@@ -377,8 +310,6 @@ test_that("a parameter middleware runs after the middleware, for mounted routers
     "app mw > orgs mw > app org acme > orgs org acme > teams team core"
   )
   expect_equal(call("/other/acme"), "app mw > app org acme > other")
-
-  stop_all()
 })
 
 test_that("a parameter middleware answers the request when it returns a response", {
@@ -394,17 +325,12 @@ test_that("a parameter middleware answers the request when it returns a response
     res$send(paste("item", req$params$id))
   })
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
-  resp <- private$.call(mockRequest(path = "/items/0")$body)
+  resp <- serve(app, mockRequest(path = "/items/0"))
   expect_equal(resp$status, 403L)
   expect_equal(resp$body, "forbidden")
 
-  resp <- private$.call(mockRequest(path = "/items/1")$body)
+  resp <- serve(app, mockRequest(path = "/items/1"))
   expect_equal(resp$body, "item 1")
-
-  stop_all()
 })
 
 test_that("a parameter middleware receives the validated value", {
@@ -429,20 +355,15 @@ test_that("a parameter middleware receives the validated value", {
     )
   )
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
-  resp <- private$.call(mockRequest(path = "/items/42")$body)
+  resp <- serve(app, mockRequest(path = "/items/42"))
   expect_equal(resp$body, "ok")
   expect_identical(seen, 42L)
 
   # an invalid value is answered before the parameter middleware runs
   seen <- NULL
-  resp <- private$.call(mockRequest(path = "/items/abc")$body)
+  resp <- serve(app, mockRequest(path = "/items/abc"))
   expect_equal(resp$status, 400L)
   expect_null(seen)
-
-  stop_all()
 })
 
 test_that("an app prints as a tree of its routers, routes and middleware", {
@@ -478,8 +399,6 @@ test_that("an app prints as a tree of its routers, routes and middleware", {
 
   # a router on its own knows nothing of where it is mounted
   expect_snapshot(posts)
-
-  stop_all()
 })
 
 test_that("a static path prints with one leading slash, however it was given", {
@@ -492,8 +411,6 @@ test_that("a static path prints with one leading slash, however it was given", {
   expect_match(lines[[2]], "static   /  ", fixed = TRUE)
   expect_match(lines[[3]], "static   /static  ", fixed = TRUE)
   expect_match(lines[[4]], "static   /files  ", fixed = TRUE)
-
-  stop_all()
 })
 
 test_that("a middleware is labelled by the expression it was registered with", {
@@ -524,6 +441,4 @@ test_that("a middleware is labelled by the expression it was registered with", {
 
   # still the function it was
   expect_true(is.function(app$get_middleware()[[1]]))
-
-  stop_all()
 })

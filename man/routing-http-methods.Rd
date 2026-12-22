@@ -5,13 +5,13 @@
 \title{Routing HTTP Methods}
 \arguments{
 \item{path}{String /// Required. \cr
-Route to listen to, treated as a regular expression; use \code{:}
+Route to listen to; use \code{:}
 to define a parameter (e.g. \code{"/hello/:name"}). See the
 \emph{Path matching} section.}
 
 \item{handler}{Function /// Required. \cr
 A function that accepts the request and response objects
-and returns an httpuv response (e.g. \code{\link[=response]{response()}}).
+and returns a response (e.g. \code{\link[=response]{response()}}).
 Handlers can return the result of helper functions such as
 \code{Response$text()}, \code{Response$json()}, or the output of any
 renderer.}
@@ -72,22 +72,19 @@ methods. Each helper shares the same signature and behaviour.
 
 \subsection{Path matching}{
 
-Paths are treated as regular expressions; use \code{:} to define a parameter
+Paths are matched by mongoose; use \code{:} to define a parameter
 (e.g. \code{"/hello/:name"}).
 \itemize{
-\item A parameter matches one path segment: \code{"/users/:res"} matches
+\item A parameter is a whole path segment: \code{"/users/:res"} matches
 \verb{/users/1}, not \verb{/users/2/3}, \verb{/users/1/} or \verb{/users/}.
+\item Everything else is matched literally: a \code{.} is a dot. Paths are not
+regular expressions, and may not contain \code{*} or \verb{#}.
 \item A path never ends in \code{/}: a trailing slash in a registered path is
 ignored, so \code{"/users/:res/"} is \code{"/users/:res"}, and a request with one
 is not found.
 \item Exact paths are tried before parameters, whichever router they are on,
 so \verb{/users/me} is matched before \verb{/users/:id}.
-\item Regular expression syntax is available for finer control, e.g.
-\code{app$get("/users/.+", ...)} to match across \code{/} without a parameter, or
-\code{app$get("/file\\\\.json", ...)} to match a literal dot (an unescaped \code{.}
-matches any character).
-\item To customise how paths are converted to patterns app-wide, see
-\code{\link[=as_path_to_pattern]{as_path_to_pattern()}}.
+\item A path may have at most 15 parameters, each with its own name.
 }
 }
 }

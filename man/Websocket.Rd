@@ -32,7 +32,7 @@ if (interactive()) {
 
 # create websocket client from another R session:
 if (interactive()) {
-  client <- websocket::WebSocket$new("ws://127.0.0.1:8080", autoConnect = FALSE)
+  client <- websocket::WebSocket$new("ws://127.0.0.1:8080/ws", autoConnect = FALSE)
 
   client$onOpen(function(event) {
     cat("Connection opened\n")
@@ -78,8 +78,8 @@ if (interactive()) {
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{ws}}{Websocket /// Required. \cr
-The httpuv websocket to wrap.}
+      \item{\code{ws}}{mongoose::Connection /// Required. \cr
+The websocket connection to wrap.}
     }
     \if{html}{\out{</div>}}
   }

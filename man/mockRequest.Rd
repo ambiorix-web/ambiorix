@@ -4,7 +4,14 @@
 \alias{mockRequest}
 \title{Mock Request}
 \usage{
-mockRequest(cookie = "", query = "", path = "/")
+mockRequest(
+  cookie = "",
+  query = "",
+  path = "/",
+  method = "GET",
+  headers = character(),
+  body = raw()
+)
 }
 \arguments{
 \item{cookie}{String /// Optional. \cr
@@ -18,6 +25,17 @@ Defaults to \code{""}.}
 \item{path}{String /// Optional. \cr
 Path string. \cr
 Defaults to \code{"/"}.}
+
+\item{method}{String /// Optional. \cr
+HTTP method. \cr
+Defaults to \code{"GET"}.}
+
+\item{headers}{Named character vector /// Optional. \cr
+Headers to add, or to replace the mocked ones with.}
+
+\item{body}{String or raw vector /// Optional. \cr
+The request body. \cr
+Defaults to \code{raw()}, no body.}
 }
 \value{
 A \code{Request} object.

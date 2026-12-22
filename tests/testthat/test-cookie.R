@@ -19,16 +19,17 @@ test_that("Request cookie", {
   expect_type(req$cookie, "list")
   expect_equal(req$cookie, list())
 
-  # incorrect cookie
+  # an empty value is a value
   req <- mockRequest(
     cookie = "yummy_cookie=choco; tasty_cookie="
   )
-  expect_length(req$cookie, 1L)
+  expect_length(req$cookie, 2L)
   expect_type(req$cookie, "list")
   expect_equal(
     req$cookie,
     list(
-      yummy_cookie = "choco"
+      yummy_cookie = "choco",
+      tasty_cookie = ""
     )
   )
 
@@ -59,7 +60,7 @@ test_that("Request cookie", {
   resp <- res$send("hello")
   expect_equal(
     res$headers[["Set-Cookie"]],
-    "hello=world; Expires=Sat, 01 Jan 2022 00:00:00 GMT; Path=/; Secure; HttpOnly"
+    "hello=world; Expires=Sat, 01 Jan 2022 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax"
   )
 
   # expires character
@@ -68,7 +69,7 @@ test_that("Request cookie", {
   resp <- res$send("hello")
   expect_equal(
     res$headers[["Set-Cookie"]],
-    "hello=world; Expires=2022-01-01; Path=/; Secure; HttpOnly"
+    "hello=world; Path=/; Secure; HttpOnly; SameSite=Lax; Expires=2022-01-01"
   )
 
   # preprocessor
@@ -84,7 +85,7 @@ test_that("Request cookie", {
   resp <- res$send("hello")
   expect_equal(
     res$headers[["Set-Cookie"]],
-    "hello=prefix.world; Path=/; Secure; HttpOnly"
+    "hello=prefix.world; Path=/; Secure; HttpOnly; SameSite=Lax"
   )
 
   # clear
@@ -93,7 +94,7 @@ test_that("Request cookie", {
   resp <- res$send("hello")
   expect_equal(
     res$headers[["Set-Cookie"]],
-    "hello=prefix.world; Path=/; Secure; HttpOnly"
+    "hello=prefix.world; Path=/; Secure; HttpOnly; SameSite=Lax"
   )
 })
 

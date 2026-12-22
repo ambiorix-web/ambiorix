@@ -18,22 +18,24 @@ Description: A web framework inspired by 'express.js' to build
   application programming interfaces.
 License: GPL (>= 3)
 Encoding: UTF-8
+Depends: 
+    R (>= 4.4.0)
 LazyData: false
 Roxygen: list(markdown = TRUE)
 Imports:
     log,
     cli,
     glue,
-    httpuv,
+    later,
     methods,
     assertthat,
-    webutils (>= 1.2.0),
+    mongoose,
     yyjsonr (>= 0.1.22),
     mime (>= 0.13),
     promises (>= 1.5.0),
     R6 (>= 2.6.1)
 Suggests:
-    later,
+    curl,
     readr,
     readxl,
     future,

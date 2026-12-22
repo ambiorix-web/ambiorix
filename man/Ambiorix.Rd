@@ -308,7 +308,7 @@ if(interactive())
     \describe{
       \item{\code{handler}}{Function /// Required. \cr
 A function that accepts the request and returns an object describing
-an httpuv response, e.g. \code{\link[=response]{response()}}.}
+a response, e.g. \code{\link[=response]{response()}}.}
     }
     \if{html}{\out{</div>}}
   }
@@ -537,8 +537,7 @@ reaches the route's handler.
 \cr
 Defaults to \code{NULL}: a \code{400} whose body is
 \code{list(error = "Invalid request", details = details)}. A handler of
-your own may prefer the more precise \code{422}; note that httpuv renders
-it as \verb{422 Dunno}, since its reason phrases stop at RFC 2616.}
+your own may prefer the more precise \code{422}.}
       \item{\code{ui_path}}{String /// Optional. \cr
 Path at which the Swagger UI is served. \cr
 Defaults to \code{"/docs"}.}
@@ -679,7 +678,8 @@ if (interactive()) {
   }
   \subsection{Details}{
     Stop
-Stop the webserver.
+Deprecated, does nothing: \code{start()} blocks until it is interrupted,
+which stops the webserver and runs \code{on_stop}.
   }
 }
 

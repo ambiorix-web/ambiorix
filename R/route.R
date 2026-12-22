@@ -2,8 +2,6 @@ Route <- R6::R6Class(
   "Route",
   public = list(
     path = NULL,
-    components = list(),
-    pattern = NULL,
     params = NULL,
     basepath = NULL,
     full_path = NULL,
@@ -35,58 +33,23 @@ Route <- R6::R6Class(
         x = path
       )
     },
-    # split the full path, `parent` included, into components and build the
-    # pattern from them: a `:token` matches one segment. `full_path` is that
-    # path as it is matched, for everything that shows or compares it
+    # resolve the full path, `parent` included, and the names of its
+    # `:param` segments: mongoose does the matching
     compile = function(parent = "") {
-      path <- paste0(parent, self$path)
-      self$full_path <- normalise_path(path)
+      self$full_path <- normalise_path(paste0(parent, self$path))
 
       if (!nzchar(self$full_path)) {
         self$full_path <- "/"
       }
 
-      components <- strsplit(
-        x = path,
-        split = "(?<=.)(?=[:/])",
-        perl = TRUE
-      )[[1]]
-      components <- components[components != "/"]
-      components <- gsub(pattern = "/", replacement = "", x = components)
-
-      if (!length(components)) {
-        components <- ""
-      }
-
-      self$components <- lapply(
-        X = components,
-        FUN = function(component) {
-          list(
-            dynamic = grepl(pattern = ":", x = component, fixed = TRUE),
-            name = gsub(pattern = ":|$", replacement = "", x = component)
-          )
-        }
+      self$params <- sub(
+        pattern = "^:",
+        replacement = "",
+        x = regmatches(
+          self$full_path,
+          gregexpr("(?<=/):[^/]+", self$full_path, perl = TRUE)
+        )[[1]]
       )
-
-      dynamic <- vapply(
-        X = self$components,
-        FUN = function(comp) comp$dynamic,
-        FUN.VALUE = logical(1)
-      )
-      pattern <- vapply(
-        X = self$components,
-        FUN = function(comp) comp$name,
-        FUN.VALUE = character(1)
-      )
-      self$params <- pattern[dynamic]
-
-      if (!is.null(.globals$pathToPattern)) {
-        self$pattern <- .globals$pathToPattern(self$full_path)
-        return(invisible(self))
-      }
-
-      pattern[dynamic] <- "[^/]+"
-      self$pattern <- paste0("^/", paste0(pattern, collapse = "/"), "$")
       invisible(self)
     },
     # the route as one line: the path is the full one once compiled, with
@@ -227,50 +190,4 @@ format.ambiorix_middleware <- function(x, ...) {
 print.ambiorix_middleware <- function(x, ...) {
   cli::cli_verbatim(format(x))
   invisible(x)
-}
-
-#' Path to pattern
-#'
-#' Identify a function as a path to pattern function;
-#' a function that accepts a path and returns a matching pattern.
-#'
-#' @param path Function /// Required. \cr
-#'             A function that accepts a character vector of length 1 and
-#'             returns another character vector of length 1.
-#'
-#' @examples
-#' fn <- function(path) {
-#'   pattern <- gsub(":([^/]+)", "(\\\\w+)", path)
-#'   paste0("^", pattern, "$")
-#' }
-#'
-#' path_to_pattern <- as_path_to_pattern(fn)
-#'
-#' path <- "/dashboard/profile/:user_id"
-#' pattern <- path_to_pattern(path) # "^/dashboard/profile/(\\w+)$"
-#'
-#' @return Object of class "pathToPattern".
-#' @export
-as_path_to_pattern <- function(path) {
-  assert_that(is.function(path))
-
-  structure(
-    path,
-    class = c(
-      "pathToPattern",
-      class(path)
-    )
-  )
-}
-
-
-#' @export
-print.pathToPattern <- function(x, ...) {
-  cli::cli_alert_info("A path to pattern converter")
-}
-
-#' @keywords internal
-#' @noRd
-is_path_to_pattern <- function(obj) {
-  inherits(obj, "pathToPattern")
 }

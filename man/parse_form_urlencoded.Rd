@@ -24,7 +24,7 @@ A request with no body returns \code{NULL} without calling the parser, so an
 absent body is told apart from a form whose fields were left empty.
 \subsection{Overriding Default Parser}{
 
-By default, \code{parse_form_urlencoded()} uses \code{\link[webutils:parse_http]{webutils::parse_http()}}.
+By default, \code{parse_form_urlencoded()} uses \code{mongoose::parse_urlencoded()}.
 You can override this globally by setting the \code{AMBIORIX_FORM_URLENCODED_PARSER} option:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{options(AMBIORIX_FORM_URLENCODED_PARSER = my_other_custom_parser)

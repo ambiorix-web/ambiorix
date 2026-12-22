@@ -4,18 +4,9 @@ mock_request <- function(
   body = NULL,
   content_type = "application/json"
 ) {
-  request <- mockRequest()
+  request <- mockRequest(body = body %||% raw())
   request$query <- query
   request$params <- params
-  request$rook.input <- list(
-    read = function(l = -1L) {
-      if (is.null(body)) {
-        return(raw())
-      }
-      charToRaw(body)
-    },
-    rewind = function() invisible(NULL)
-  )
   if (!is.null(content_type)) {
     request$CONTENT_TYPE <- content_type
   }
@@ -266,7 +257,7 @@ test_that("a null inside an array is a null, whatever it parsed to", {
 
 test_that("a string that is not valid UTF-8 is reported, not thrown", {
   # what percent-decoding makes of `%ff%fe`, and of a latin1 `caf%E9`
-  bytes <- webutils::parse_query("a=%ff%fe&b=caf%E9&c=caf%C3%A9")
+  bytes <- mockRequest(query = "a=%ff%fe&b=caf%E9&c=caf%C3%A9")$query
   expect_false(validUTF8(bytes$a))
 
   # `nchar()` raises on it
@@ -304,7 +295,7 @@ test_that("a string that is not valid UTF-8 is reported, not thrown", {
 
 test_that("a path parameter the docs do not declare is checked as a string", {
   docs <- openapi_docs(summary = "No parameters declared")
-  bytes <- webutils::parse_query("a=%ff%fe")$a
+  bytes <- mockRequest(query = "a=%ff%fe")$query$a
 
   req <- mock_request(params = list(name = "ada"))
   expect_length(
@@ -1263,13 +1254,13 @@ test_that("repeated query parameters follow the parameter schema", {
     )
   )
 
-  req <- mock_request(query = webutils::parse_query("tag=a&n=1&tag=b"))
+  req <- mock_request(query = mockRequest(query = "tag=a&n=1&tag=b")$query)
   expect_length(openapi_validate_request(request = req, docs = docs), 0L)
   expect_identical(req$query$tag, c("a", "b"))
   # the other parameters keep their place
   expect_identical(names(req$query), c("tag", "n"))
 
-  req <- mock_request(query = webutils::parse_query("tag=a"))
+  req <- mock_request(query = mockRequest(query = "tag=a")$query)
   problems <- openapi_validate_request(request = req, docs = docs)
   expect_equal(paths(problems), "tag")
   expect_match(messages(problems), "at least 2 item")
@@ -1277,7 +1268,7 @@ test_that("repeated query parameters follow the parameter schema", {
   expect_identical(req$query$tag, I("a"))
 
   # a blank parameter is an absent one
-  req <- mock_request(query = webutils::parse_query("tag="))
+  req <- mock_request(query = mockRequest(query = "tag=")$query)
   expect_length(openapi_validate_request(request = req, docs = docs), 0L)
 })
 
@@ -1333,7 +1324,7 @@ test_that("the request body is validated", {
   )
 
   req <- mock_request(body = '{"title":"hello"}')
-  rook_body <- req$body
+  sent_body <- req$body
 
   expect_length(
     openapi_validate_request(
@@ -1343,7 +1334,7 @@ test_that("the request body is validated", {
     0L
   )
   expect_identical(req$payload, list(title = "hello"))
-  expect_identical(req$body, rook_body)
+  expect_identical(req$body, sent_body)
 
   # `{}` was sent: an object missing its required property, not a missing
   # body
@@ -2117,8 +2108,6 @@ test_that("validation can be overridden per route", {
   expect_true(is_response(private$.validate_request(req, res, route)))
 
   expect_null(private$.validate_request(req, res, list(docs = NULL)))
-
-  stop_all()
 })
 
 test_that("enabling the docs enables validation", {
@@ -2134,8 +2123,6 @@ test_that("enabling the docs enables validation", {
 
   app$openapi(validate = FALSE)
   expect_null(private$.validate_request(req, res, route))
-
-  stop_all()
 })
 
 test_that("`on_invalid` answers for a rejected request", {
@@ -2162,8 +2149,6 @@ test_that("`on_invalid` answers for a rejected request", {
   expect_equal(messages(seen), "is required")
 
   expect_error(app$openapi(on_invalid = function(req, res) NULL))
-
-  stop_all()
 })
 
 test_that("`on_invalid` that returns no response falls back to the default", {
@@ -2187,8 +2172,6 @@ test_that("`on_invalid` that returns no response falls back to the default", {
   expect_true(is_response(invalid))
   expect_equal(invalid$status, 400L)
   expect_equal(paths(seen), "title")
-
-  stop_all()
 })
 
 test_that("a body sent as another media type is a body problem", {
@@ -2303,6 +2286,4 @@ test_that("an unparseable body is answered like any other invalid request", {
 
   expect_equal(invalid$status, 422L)
   expect_equal(messages(seen), "could not be parsed as application/json")
-
-  stop_all()
 })

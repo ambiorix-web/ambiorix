@@ -26,7 +26,8 @@ If a field is a file upload it is returned as a named list with:
 process this further (eg. convert to data.frame). See the examples section.
 \item \code{content_disposition}: Typically "form-data", indicating how the content
 is meant to be handled.
-\item \code{content_type}: MIME type of the uploaded file (e.g., "image/png" or "application/pdf").
+\item \code{content_type}: MIME type of the uploaded file (e.g., "image/png" or "application/pdf"),
+told from the extension of \code{filename}.
 \item \code{name}: Name of the form input field.
 \item \code{filename}: Original name of the uploaded file.
 }
@@ -35,7 +36,7 @@ A request with no body returns \code{NULL} without calling the parser, so an
 absent body is told apart from a form sent with no fields.
 \subsection{Overriding Default Parser}{
 
-By default, \code{parse_multipart()} uses \code{\link[webutils:parse_http]{webutils::parse_http()}} internally.
+By default, \code{parse_multipart()} uses \code{mongoose::parse_multipart()} internally.
 You can override this globally by setting the \code{AMBIORIX_MULTIPART_FORM_DATA_PARSER} option:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{options(AMBIORIX_MULTIPART_FORM_DATA_PARSER = my_custom_parser)

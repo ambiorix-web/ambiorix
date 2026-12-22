@@ -43,8 +43,6 @@ test_that("application", {
   expect_type(app$get_routes(), "list")
   expect_length(app$get_routes(), 8L)
   expect_snapshot(app)
-
-  stop_all()
 })
 
 test_that("app$openapi enables docs and returns self", {
@@ -55,8 +53,6 @@ test_that("app$openapi enables docs and returns self", {
 
   expect_error(app$openapi(title = 1L))
   expect_error(app$openapi(version = 1L))
-
-  stop_all()
 })
 
 test_that("app$openapi lets `info` override title, version and description", {
@@ -83,8 +79,6 @@ test_that("app$openapi lets `info` override title, version and description", {
     ),
     info
   )
-
-  stop_all()
 })
 
 test_that("openapi docs routes are registered on start", {
@@ -112,8 +106,6 @@ test_that("openapi docs routes are registered on start", {
 
   expect_true("/openapi.json" %in% paths)
   expect_true("/docs" %in% paths)
-
-  stop_all()
 })
 
 test_that("openapi docs routes are not shadowed by dynamic routes", {
@@ -126,25 +118,13 @@ test_that("openapi docs routes are not shadowed by dynamic routes", {
     docs = openapi_docs(summary = "A page")
   )
 
-  private <- environment(app$openapi)$private
-  private$.register_openapi_routes()
-  private$.compile()
-
-  # the first route matching /docs & /openapi.json must be the
-  # docs routes themselves, not the dynamic /:page route
-  first_match <- function(path) {
-    for (route in private$.compiled$routes) {
-      if (grepl(route$pattern, path)) {
-        return(route$full_path)
-      }
-    }
-    NULL
-  }
-
-  expect_equal(first_match("/docs"), "/docs")
-  expect_equal(first_match("/openapi.json"), "/openapi.json")
-
-  stop_all()
+  # not the dynamic /:page route
+  expect_match(serve(app, mockRequest(path = "/docs"))$body, "swagger")
+  expect_match(
+    serve(app, mockRequest(path = "/openapi.json"))$body,
+    "My API"
+  )
+  expect_equal(serve(app, mockRequest(path = "/other"))$body, "page")
 })
 
 test_that("openapi routes are registered only once", {
@@ -172,8 +152,6 @@ test_that("openapi routes are registered only once", {
 
   expect_equal(sum(paths == "/docs"), 1L)
   expect_equal(sum(paths == "/openapi.json"), 1L)
-
-  stop_all()
 })
 
 test_that("openapi registration serves the swagger ui assets locally", {
@@ -194,8 +172,6 @@ test_that("openapi registration serves the swagger ui assets locally", {
     private$.static[["__swagger__"]],
     system.file("swagger-ui", package = "ambiorix")
   )
-
-  stop_all()
 })
 
 test_that("openapi assets path is configurable", {
@@ -219,8 +195,6 @@ test_that("openapi assets path is configurable", {
   expect_false("__swagger__" %in% names(private$.static))
 
   expect_error(app$openapi(assets_path = 1L))
-
-  stop_all()
 })
 
 test_that("openapi assets are skipped when they collide with static dirs", {
@@ -235,8 +209,6 @@ test_that("openapi assets are skipped when they collide with static dirs", {
   # the user-defined static directory was left untouched
   expect_equal(sum(names(private$.static) == "__swagger__"), 1L)
   expect_equal(private$.static[["__swagger__"]], tempdir())
-
-  stop_all()
 })
 
 test_that("openapi routes are skipped when they collide with user routes", {
@@ -261,8 +233,6 @@ test_that("openapi routes are skipped when they collide with user routes", {
   # the colliding UI route was skipped, the spec route registered
   expect_equal(sum(paths == "/docs"), 1L)
   expect_equal(sum(paths == "/openapi.json"), 1L)
-
-  stop_all()
 })
 
 test_that("a second start() compiles the same tree", {

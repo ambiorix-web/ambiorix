@@ -56,8 +56,6 @@ if (interactive()) {
 
     \item{\code{SERVER_NAME}}{Name of the server.}
 
-    \item{\code{httpuv.version}}{Version of httpuv.}
-
     \item{\code{PATH_INFO}}{Path of the request.}
 
     \item{\code{QUERY_STRING}}{Query string of the request.}
@@ -67,14 +65,6 @@ if (interactive()) {
     \item{\code{REMOTE_PORT}}{Remote port.}
 
     \item{\code{REQUEST_METHOD}}{Method of the request, e.g.: \code{GET}.}
-
-    \item{\code{rook.errors}}{Errors from rook.}
-
-    \item{\code{rook.input}}{Rook inputs.}
-
-    \item{\code{rook.url_scheme}}{Rook url scheme.}
-
-    \item{\code{rook.version}}{Rook version.}
 
     \item{\code{SCRIPT_NAME}}{The initial portion of the request URL's "path" that corresponds to the application object, so that the application knows its virtual "location".  #' @field SERVER_NAME Server name.}
 
@@ -123,8 +113,8 @@ if (interactive()) {
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{req}}{Environment /// Required. \cr
-The original request.}
+      \item{\code{req}}{Request /// Required. \cr
+The \code{mongoose::Request} to wrap.}
     }
     \if{html}{\out{</div>}}
   }

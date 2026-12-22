@@ -1,18 +1,3 @@
-#' Mirror What start() Does
-#'
-#' @param app Ambiorix app instance /// Required.
-#'
-#' @return `NULL` (invisibly).
-#'
-#' @keywords internal
-#' @noRd
-prepare_app <- function(app) {
-  private <- app$.__enclos_env__$private
-
-  private$.compile()
-  invisible(NULL)
-}
-
 #' Process Mock Request
 #'
 #' @param app Ambiorix app instance /// Required.
@@ -28,8 +13,7 @@ prepare_app <- function(app) {
 #' @keywords internal
 #' @noRd
 call_app <- function(app, path = "/", query = "") {
-  req <- mockRequest(path = path, query = query)$body
-  app$.__enclos_env__$private$.call(req)
+  serve(app, mockRequest(path = path, query = query))
 }
 
 test_that("default global error handler returns 500 on route error", {
@@ -39,12 +23,9 @@ test_that("default global error handler returns 500 on route error", {
     stop("boom")
   })
 
-  prepare_app(app)
   resp <- call_app(app)
 
   expect_equal(resp$status, 500L)
-
-  stop_all()
 })
 
 test_that("global error handler set before routes is used on error", {
@@ -59,13 +40,10 @@ test_that("global error handler set before routes is used on error", {
     stop("boom")
   })
 
-  prepare_app(app)
   resp <- call_app(app)
 
   expect_equal(resp$status, 503L)
   expect_equal(resp$body, "custom before")
-
-  stop_all()
 })
 
 test_that("global error handler set after routes is used on error", {
@@ -80,13 +58,10 @@ test_that("global error handler set after routes is used on error", {
     res$send("custom after")
   }
 
-  prepare_app(app)
   resp <- call_app(app)
 
   expect_equal(resp$status, 503L)
   expect_equal(resp$body, "custom after")
-
-  stop_all()
 })
 
 test_that("route-specific error handler takes priority over global handler", {
@@ -108,13 +83,10 @@ test_that("route-specific error handler takes priority over global handler", {
     }
   )
 
-  prepare_app(app)
   resp <- call_app(app)
 
   expect_equal(resp$status, 422L)
   expect_equal(resp$body, "route handler")
-
-  stop_all()
 })
 
 test_that("route-specific handler does not bleed into other routes", {
@@ -140,8 +112,6 @@ test_that("route-specific handler does not bleed into other routes", {
     stop("boom")
   })
 
-  prepare_app(app)
-
   resp_specific <- call_app(app, "/specific")
   resp_other <- call_app(app, "/other")
 
@@ -150,8 +120,6 @@ test_that("route-specific handler does not bleed into other routes", {
 
   expect_equal(resp_other$status, 500L)
   expect_equal(resp_other$body, "global handler")
-
-  stop_all()
 })
 
 test_that("a router's error handler answers its routes, in any order", {
@@ -180,8 +148,6 @@ test_that("a router's error handler answers its routes, in any order", {
     stop("boom")
   })
 
-  prepare_app(app)
-
   resp <- call_app(app, "/api/boom")
   expect_equal(resp$status, 503L)
   expect_equal(resp$body, "router handler")
@@ -192,8 +158,6 @@ test_that("a router's error handler answers its routes, in any order", {
   expect_equal(resp$body, "app handler")
 
   expect_error(router$set_error("not a function"))
-
-  stop_all()
 })
 
 test_that("error handlers resolve route, then router, then parent, then app", {
@@ -235,15 +199,11 @@ test_that("error handlers resolve route, then router, then parent, then app", {
   beside$get("/app", function(req, res) stop("boom"))
   app$use(beside)
 
-  prepare_app(app)
-
   expect_equal(call_app(app, "/outer/inner/route")$body, "route handler")
   expect_equal(call_app(app, "/outer/inner/router")$body, "inner handler")
   expect_equal(call_app(app, "/outer/bare/parent")$body, "outer handler")
   expect_equal(call_app(app, "/outer/self")$body, "outer handler")
   expect_equal(call_app(app, "/beside/app")$body, "app handler")
-
-  stop_all()
 })
 
 test_that("error handler receives the actual error condition", {
@@ -260,13 +220,10 @@ test_that("error handler receives the actual error condition", {
     stop("specific message")
   })
 
-  prepare_app(app)
   call_app(app)
 
   expect_true(inherits(captured_error, "error"))
   expect_equal(conditionMessage(captured_error), "specific message")
-
-  stop_all()
 })
 
 test_that("an error in a middleware is answered by the error handler", {
@@ -287,14 +244,11 @@ test_that("an error in a middleware is answered by the error handler", {
     res$send("never reached")
   })
 
-  prepare_app(app)
   resp <- call_app(app)
 
   expect_equal(resp$status, 503L)
   expect_equal(resp$body, "global handler")
   expect_equal(conditionMessage(captured_error), "middleware bug")
-
-  stop_all()
 })
 
 test_that("an error in a parameter middleware is answered by the error handler", {
@@ -313,13 +267,10 @@ test_that("an error in a parameter middleware is answered by the error handler",
     res$send("never reached")
   })
 
-  prepare_app(app)
   resp <- call_app(app, "/items/1")
 
   expect_equal(resp$status, 503L)
   expect_equal(resp$body, "param middleware bug")
-
-  stop_all()
 })
 
 test_that("an error in `on_invalid` is answered by the error handler", {
@@ -349,8 +300,6 @@ test_that("an error in `on_invalid` is answered by the error handler", {
     )
   )
 
-  prepare_app(app)
-
   # a valid request never meets `on_invalid`
   resp <- call_app(app, "/items", query = "?n=1")
   expect_equal(resp$body, "never reached")
@@ -358,8 +307,6 @@ test_that("an error in `on_invalid` is answered by the error handler", {
   resp <- call_app(app, "/items", query = "?n=abc")
   expect_equal(resp$status, 503L)
   expect_equal(resp$body, "on_invalid bug")
-
-  stop_all()
 })
 
 test_that("a route's own error handler answers for its middleware too", {
@@ -385,16 +332,13 @@ test_that("a route's own error handler answers for its middleware too", {
     }
   )
 
-  prepare_app(app)
   resp <- call_app(app)
 
   expect_equal(resp$status, 422L)
   expect_equal(resp$body, "route handler")
-
-  stop_all()
 })
 
-test_that("a stage that answers early still does, and forward() still forwards", {
+test_that("a stage that answers early still does", {
   app <- Ambiorix$new()
 
   app$use(function(req, res) {
@@ -405,14 +349,8 @@ test_that("a stage that answers early still does, and forward() still forwards",
   })
 
   app$get("/", function(req, res) {
-    forward()
-  })
-
-  app$get("/", function(req, res) {
     res$send("second handler")
   })
-
-  prepare_app(app)
 
   resp <- call_app(app, query = "?auth=no")
   expect_equal(resp$status, 401L)
@@ -420,8 +358,6 @@ test_that("a stage that answers early still does, and forward() still forwards",
 
   resp <- call_app(app)
   expect_equal(resp$body, "second handler")
-
-  stop_all()
 })
 
 test_that("a handler that is not a function is refused with the handler's message", {
@@ -465,7 +401,10 @@ test_that("the `error` field only takes an error handler", {
   app <- Ambiorix$new()
   default <- app$error
   expect_error(app$error <- "notfn", "`error` must be a function")
-  expect_error(app$error <- function(req, res) NULL, "`error` must be a function")
+  expect_error(
+    app$error <- function(req, res) NULL,
+    "`error` must be a function"
+  )
   expect_error(app$error <- NULL, "`error` must be a function")
   expect_identical(app$error, default)
 

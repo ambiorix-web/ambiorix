@@ -138,9 +138,6 @@ check_installed <- function(pkg) {
 #' Determines the appropriate port for the server, following a
 #' specific order of precedence.
 #'
-#' @param host String /// Required. \cr
-#'             The host address to bind to when selecting a random port.
-#'
 #' @param port Integer /// Optional. \cr
 #'             An input port, provided by the user. \cr
 #'             Defaults to `NULL`, a random port.
@@ -158,7 +155,7 @@ check_installed <- function(pkg) {
 #'
 #' @noRd
 #' @keywords internal
-get_port <- function(host, port = NULL) {
+get_port <- function(port = NULL) {
   # we need to override the port if the load balancer
   # is running. This should NOT be set by a dev
   # this ensures we can overwrite
@@ -186,7 +183,7 @@ get_port <- function(host, port = NULL) {
     return(as.integer(shiny_port))
   }
 
-  httpuv::randomPort(host = host)
+  random_port()
 }
 
 #' Silent readLines
@@ -238,4 +235,5 @@ read_lines_cached <- function(path) {
 ignore_unused_imports <- function() {
   mime::guess_type
   promises::promise
+  later::later
 }

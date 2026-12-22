@@ -10,7 +10,8 @@ stop_all()
 \code{NULL} (invisibly)
 }
 \description{
-Stop all servers.
+Deprecated, does nothing: \code{app$start()} blocks until it is interrupted,
+which stops the server.
 }
 \examples{
 if (interactive()) {

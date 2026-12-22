@@ -1,5 +1,6 @@
 test_that("options", {
-  options(ambiorix.port.force = 3000L)
+  old <- options(ambiorix.port.force = 3000L)
+  on.exit(options(old))
   app <- Ambiorix$new()
   expect_equal(app$port, 3000L)
 })

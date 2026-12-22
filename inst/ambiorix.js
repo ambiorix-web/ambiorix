@@ -6,7 +6,7 @@ if (window.location.protocol == "https:")
   protocol = 'wss://';
 
 // get websocket
-let ambiorixSocket = new WebSocket(protocol + window.location.host);
+let ambiorixSocket = new WebSocket(protocol + window.location.host + '/ws');
 
 // ambiorix Websocket
 class Ambiorix {

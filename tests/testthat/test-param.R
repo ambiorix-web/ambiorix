@@ -20,6 +20,4 @@ test_that("parameter middleware", {
 
   expect_type(app$get_params(), "list")
   expect_length(app$get_params(), 3L)
-
-  stop_all()
 })

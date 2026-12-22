@@ -17,7 +17,7 @@
       * HTTP_ACCEPT_LANGUAGE: "en-US,en;q=0.9"
       * HTTP_CACHE_CONTROL:
       * HTTP_CONNECTION: "keep-alive"
-      * HTTP_COOKIE: ""
+      * HTTP_COOKIE:
       * HTTP_HOST: "localhost:13698"
       * HTTP_SEC_FETCH_DEST: "document"
       * HTTP_SEC_FETCH_MODE: "navigate"
@@ -26,20 +26,17 @@
       * HTTP_UPGRADE_INSECURE_REQUESTS: "1"
       * HTTP_USER_AGENT: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML,
       like Gecko) Chrome/99.0.4844.82 Safari/537.36"
-      * httpuv.version 1.6.5
       * PATH_INFO: "/"
       * QUERY_STRING: ""
       * REMOTE_ADDR: "127.0.0.1"
       * REMOTE_PORT: "44328"
       * REQUEST_METHOD: "GET"
       * SCRIPT_NAME: ""
-      * SERVER_NAME: "127.0.0.1"
-      * SERVER_PORT: "127.0.0.1"
+      * SERVER_NAME: "localhost"
+      * SERVER_PORT: "13698"
       * CONTENT_LENGTH:
       * CONTENT_TYPE:
       * HTTP_REFERER:
-      * rook.version: "1.1-0"
-      * rook.url_scheme: "http"
       * params: "params"
     Output
       List of 1

@@ -1,35 +1,22 @@
 test_that("parse_json works correctly", {
   # empty body
   req <- mockRequest()
-  req$rook.input <- list(read = function() raw(), rewind = function() NULL)
   result <- parse_json(req)
   expect_null(result)
 
   # JSON object
   json_data <- '{"name": "John", "age": 30, "active": true}'
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(json_data),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = json_data)
   result <- parse_json(req)
   expected <- list(name = "John", age = 30L, active = TRUE)
   expect_equal(result, expected)
 
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw('{"invalid": json}'),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = '{"invalid": json}')
   expect_error(parse_json(req))
 
   # JSON array of objects keeps its wire structure, no data frame collapse
   json_array <- '[{"id": 1}, {"id": 2}]'
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(json_array),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = json_array)
   result <- parse_json(req)
   expected <- list(list(id = 1L), list(id = 2L))
   expect_equal(result, expected)
@@ -39,23 +26,13 @@ test_that("parse_json works correctly", {
   expect_equal(result, data.frame(id = 1:2))
 
   # an array of one is marked, so it is not a scalar
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw('{"tags":["a"],"title":"a"}'),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = '{"tags":["a"],"title":"a"}')
   result <- parse_json(req)
   expect_identical(result, list(tags = I("a"), title = "a"))
 
   # an integer past R's range is a whole double, not a string; one that
   # fits is still an integer
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() {
-      charToRaw('{"id":3000000000,"n":10,"ids":[3000000000,10]}')
-    },
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = '{"id":3000000000,"n":10,"ids":[3000000000,10]}')
   result <- parse_json(req)
   expect_identical(result$id, 3e9)
   expect_identical(result$n, 10L)
@@ -66,22 +43,14 @@ test_that("parse_json works correctly", {
   expect_identical(result$id, "3000000000")
 
   # empty JSON object
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw("{}"),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = "{}")
   result <- parse_json(req)
   expected <- list()
   names(expected) <- character()
   expect_equal(result, expected)
 
   # empty JSON array
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw("[]"),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = "[]")
   result <- parse_json(req)
   expected <- list()
   expect_equal(result, expected)
@@ -93,11 +62,7 @@ test_that("parse_json works correctly", {
   old_option <- getOption("AMBIORIX_JSON_PARSER")
   options(AMBIORIX_JSON_PARSER = custom_parser)
 
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw('{"test": "data"}'),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = '{"test": "data"}')
   result <- parse_json(req)
   expect_equal(result$custom, "parsed")
   expect_equal(result$raw_length, nchar('{"test": "data"}'))
@@ -109,55 +74,38 @@ test_that("parse_json works correctly", {
 test_that("parse_form_urlencoded works correctly", {
   # empty body
   req <- mockRequest()
-  req$rook.input <- list(read = function() raw(), rewind = function() NULL)
   result <- parse_form_urlencoded(req)
   expect_null(result)
 
   # simple form data
   form_data <- "name=John&age=30&active=true"
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(form_data),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = form_data)
   result <- parse_form_urlencoded(req)
   expect_equal(result$name, "John")
   expect_equal(result$age, "30")
   expect_equal(result$active, "true")
 
   # malformed data
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw("invalid=form=data=here"),
-    rewind = function() NULL
-  )
-  # webutils is quite tolerant, will parse first value:
+  req <- mockRequest(body = "invalid=form=data=here")
+  # split on the first `=`
   result <- parse_form_urlencoded(req)
-  expected <- list(invalid = "form")
+  expected <- list(invalid = "form=data=here")
   expect_equal(result, expected)
 
   # URL-encoded special characters
   form_data <- "message=Hello%20World%21&email=user%40example.com"
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(form_data),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = form_data)
   result <- parse_form_urlencoded(req)
   expect_equal(result$message, "Hello World!")
   expect_equal(result$email, "user@example.com")
 
   # empty values
   form_data <- "empty=&filled=value&another="
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(form_data),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = form_data)
   result <- parse_form_urlencoded(req)
-  expect_equal(result$empty, NA_character_)
+  expect_equal(result$empty, "")
   expect_equal(result$filled, "value")
-  expect_equal(result$another, NA_character_)
+  expect_equal(result$another, "")
 
   # custom parser override
   custom_parser <- function(body, ...) {
@@ -166,11 +114,7 @@ test_that("parse_form_urlencoded works correctly", {
   old_option <- getOption("AMBIORIX_FORM_URLENCODED_PARSER")
   options(AMBIORIX_FORM_URLENCODED_PARSER = custom_parser)
 
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw("test=data"),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = "test=data")
   result <- parse_form_urlencoded(req)
   expect_equal(result$custom, "form_parsed")
   expect_equal(result$body_length, nchar("test=data"))
@@ -182,7 +126,6 @@ test_that("parse_form_urlencoded works correctly", {
 test_that("parse_multipart works correctly", {
   # empty body
   req <- mockRequest()
-  req$rook.input <- list(read = function() raw(), rewind = function() NULL)
   req$CONTENT_TYPE <- "multipart/form-data; boundary=----WebKitFormBoundary"
   result <- parse_multipart(req)
   expect_null(result)
@@ -205,11 +148,7 @@ test_that("parse_multipart works correctly", {
     "--\r\n"
   )
 
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(multipart_body),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = multipart_body)
   req$CONTENT_TYPE <- paste0("multipart/form-data; boundary=", boundary)
   result <- parse_multipart(req)
 
@@ -236,11 +175,7 @@ test_that("parse_multipart works correctly", {
     "--\r\n"
   )
 
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw(multipart_with_file),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = multipart_with_file)
   req$CONTENT_TYPE <- paste0("multipart/form-data; boundary=", boundary)
   result <- parse_multipart(req)
 
@@ -260,11 +195,7 @@ test_that("parse_multipart works correctly", {
   old_option <- getOption("AMBIORIX_MULTIPART_FORM_DATA_PARSER")
   options(AMBIORIX_MULTIPART_FORM_DATA_PARSER = custom_parser)
 
-  req <- mockRequest()
-  req$rook.input <- list(
-    read = function() charToRaw("dummy"),
-    rewind = function() NULL
-  )
+  req <- mockRequest(body = "dummy")
   req$CONTENT_TYPE <- "multipart/form-data; boundary=test"
   result <- parse_multipart(req)
   expect_equal(result$custom, "multipart_parsed")

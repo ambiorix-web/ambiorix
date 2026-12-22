@@ -969,43 +969,31 @@ Response <- R6::R6Class(
       }
 
       for (opts in private$.cookies) {
-        cookie <- sprintf("%s=%s", opts$name, opts$value)
-
-        if (!is.null(opts$expires)) {
-          expires <- convert_cookie_expires(opts$expires)
-          cookie <- sprintf("%s; Expires=%s", cookie, expires)
+        expires <- opts$expires
+        if (is.numeric(expires) && !inherits(expires, c("Date", "POSIXt"))) {
+          expires <- Sys.time() + expires
         }
 
-        if (!is.null(opts$max_age)) {
-          cookie <- sprintf("%s; Max-Age=%s", cookie, opts$max_age)
-        }
-
-        if (!is.null(opts$domain)) {
-          cookie <- sprintf("%s; Domain=%s", cookie, opts$domain)
-        }
-
-        if (!is.null(opts$path)) {
-          cookie <- sprintf("%s; Path=%s", cookie, opts$path)
-        }
-
-        if (opts$secure) {
-          cookie <- sprintf("%s; Secure", cookie)
-        }
-
-        if (opts$http_only) {
-          cookie <- sprintf("%s; HttpOnly", cookie)
-        }
-
-        if (!is.null(opts$same_site)) {
-          cookie <- sprintf("%s; SameSite=%s", cookie, opts$same_site)
-        }
-
-        names(cookie) <- "Set-Cookie"
-
-        private$.headers <- append(
-          private$.headers,
-          as.list(cookie)
+        out <- mongoose::set_cookie(
+          mongoose::Response(),
+          name = opts$name,
+          value = as.character(opts$value),
+          max_age = opts$max_age,
+          expires = if (!is.character(expires)) expires,
+          path = opts$path,
+          domain = opts$domain,
+          secure = opts$secure,
+          http_only = opts$http_only,
+          same_site = opts$same_site
         )
+        cookie <- as.list(out@headers)
+
+        # documented to be set as is, mongoose only takes a date
+        if (is.character(expires)) {
+          cookie[[1]] <- paste0(cookie[[1]], "; Expires=", expires)
+        }
+
+        private$.headers <- append(private$.headers, cookie)
       }
     },
     .send_image = function(file, type = c("png", "jpeg"), clean = FALSE) {
@@ -1041,45 +1029,3 @@ Response <- R6::R6Class(
     }
   )
 )
-
-#' Convert Cookie Expires
-#'
-#' Converts the cookie `expires` argument
-#' to the expected
-#' [Date format](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Date).
-#'
-#' @param expires Integer, POSIXct, Date, or String /// Required. \cr
-#'                Expiry. An integer is taken as the number of seconds from
-#'                now; a `character` string is returned as-is.
-#'
-#' @examples
-#' # expires in an hour
-#' convert_cookie_expires(60 * 60)
-#'
-#' # expires tomorrow
-#' convert_cookie_expires(Sys.Date() + 1)
-#'
-#' # expires in 1 minute
-#' convert_cookie_expires(Sys.time() + 60)
-#'
-#' @noRd
-#' @keywords internal
-convert_cookie_expires <- function(expires) {
-  if (is.character(expires)) {
-    return(expires)
-  }
-
-  if (is.numeric(expires)) {
-    expires <- as.POSIXct(Sys.time(), tz = "UTC") + expires
-  }
-
-  if (inherits(expires, "Date") || inherits(expires, "POSIXct")) {
-    expires <- as.POSIXct(expires, tz = "UTC")
-    expires <- format(
-      expires,
-      "%a, %d %b %Y %H:%M:%S GMT"
-    )
-  }
-
-  expires
-}

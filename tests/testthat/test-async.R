@@ -5,34 +5,8 @@ later_value <- function(value) {
   })
 }
 
-# call the app and wait for the response, when it is a promise
 call_async <- function(app, path = "/") {
-  private <- app$.__enclos_env__$private
-  private$.compile()
-  out <- private$.call(mockRequest(path = path)$body)
-
-  if (!promises::is.promise(out)) {
-    return(out)
-  }
-
-  done <- FALSE
-  promises::then(
-    out,
-    onFulfilled = function(value) {
-      out <<- value
-      done <<- TRUE
-    },
-    onRejected = function(error) {
-      out <<- error
-      done <<- TRUE
-    }
-  )
-
-  while (!done) {
-    later::run_now(0.1)
-  }
-
-  out
+  serve(app, mockRequest(path = path))
 }
 
 test_that("the chain waits for an async middleware", {
@@ -93,7 +67,7 @@ test_that("an error in or after an async middleware is answered by the error han
     res$send(conditionMessage(error))
   }
 
-  expect_message(resp <- call_async(rejects), "boom")
+  resp <- call_async(rejects)
   expect_equal(resp$status, 500L)
   expect_equal(resp$body, "boom")
 
@@ -126,28 +100,20 @@ test_that("the handler waits for an async parameter middleware", {
   expect_equal(call_async(app, "/users/abc")$body, "ABC")
 })
 
-test_that("a `forward()` behind an async step reaches the next route", {
+test_that("an async `forward()` is an error", {
+  .globals$forward_warned <- TRUE
+  on.exit(.globals$forward_warned <- FALSE)
+
   app <- Ambiorix$new()
-
-  app$use(function(req, res) later_value(1L))
-
-  app$get("/", function(req, res) forward())
   app$get("/", function(req, res) later_value(forward()))
-  app$get("/", function(req, res) res$send("third"))
+  app$error <- function(req, res, error) {
+    res$status <- 500L
+    res$send(conditionMessage(error))
+  }
 
-  expect_equal(call_async(app)$body, "third")
-})
-
-test_that("a request with no async step is answered synchronously", {
-  app <- Ambiorix$new()
-  app$use(function(req, res) NULL)
-  app$get("/", function(req, res) res$send("sync"))
-
-  private <- app$.__enclos_env__$private
-  private$.compile()
-  resp <- private$.call(mockRequest()$body)
-  expect_true(is_response(resp))
-  expect_equal(resp$body, "sync")
+  resp <- call_async(app)
+  expect_equal(resp$status, 500L)
+  expect_match(resp$body, "can no longer `forward()`", fixed = TRUE)
 })
 
 test_that("the handler waits for an async route middleware", {

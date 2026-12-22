@@ -17,31 +17,28 @@
 #'
 #' ## Path matching
 #'
-#' Paths are treated as regular expressions; use `:` to define a parameter
+#' Paths are matched by mongoose; use `:` to define a parameter
 #' (e.g. `"/hello/:name"`).
 #'
-#' - A parameter matches one path segment: `"/users/:res"` matches
+#' - A parameter is a whole path segment: `"/users/:res"` matches
 #'   `/users/1`, not `/users/2/3`, `/users/1/` or `/users/`.
+#' - Everything else is matched literally: a `.` is a dot. Paths are not
+#'   regular expressions, and may not contain `*` or `#`.
 #' - A path never ends in `/`: a trailing slash in a registered path is
 #'   ignored, so `"/users/:res/"` is `"/users/:res"`, and a request with one
 #'   is not found.
 #' - Exact paths are tried before parameters, whichever router they are on,
 #'   so `/users/me` is matched before `/users/:id`.
-#' - Regular expression syntax is available for finer control, e.g.
-#'   `app$get("/users/.+", ...)` to match across `/` without a parameter, or
-#'   `app$get("/file\\.json", ...)` to match a literal dot (an unescaped `.`
-#'   matches any character).
-#' - To customise how paths are converted to patterns app-wide, see
-#'   [as_path_to_pattern()].
+#' - A path may have at most 15 parameters, each with its own name.
 #'
 #' @param path String /// Required. \cr
-#'             Route to listen to, treated as a regular expression; use `:`
+#'             Route to listen to; use `:`
 #'             to define a parameter (e.g. `"/hello/:name"`). See the
 #'             *Path matching* section.
 #'
 #' @param handler Function /// Required. \cr
 #'                A function that accepts the request and response objects
-#'                and returns an httpuv response (e.g. [response()]).
+#'                and returns a response (e.g. [response()]).
 #'                Handlers can return the result of helper functions such as
 #'                `Response$text()`, `Response$json()`, or the output of any
 #'                renderer.
@@ -162,7 +159,10 @@ NULL
 #' @field all Register a route handler that responds to every HTTP verb used by
 #'   Ambiorix. See [routing-http-methods].
 #' @field basepath Basepath, read-only.
-#' @field websocket Websocket handler.
+#' @field websocket Function called with each websocket message, in place of
+#'   the handlers registered with `receive()`: it accepts `ws`, the
+#'   `mongoose::Connection` to `mongoose::send()` on, and `message`, a string,
+#'   or raw for a binary message.
 #' @section HTTP methods:
 #' See [routing-http-methods] for the full argument reference. The routing
 #' instance exposes helpers for common HTTP verbs; they are registered when the
@@ -250,8 +250,7 @@ Routing <- R6::R6Class(
     #' a `:name` parameter, scoped like middleware, see `use()`. It runs after the
     #' middleware and the request validation, see `app$openapi()`, so
     #' `value` is the validated value when the route is documented, and
-    #' right before the handler. A `forward()` runs it again for the next
-    #' matching route. Return a response to answer the request there.
+    #' right before the handler. Return a response to answer the request there.
     #'
     #' Return a promise to do slow work without blocking the server, as in
     #' a middleware, see `use()`: the handler waits for it.
@@ -517,7 +516,7 @@ Routing <- R6::R6Class(
     #' the parameter middleware and the handler, waits for it, while other
     #' requests are answered. A promise that resolves to a response answers
     #' the request there; one that rejects is answered by the error handler,
-    #' see `set_error()`. \cr
+    #' see `set_error()`. The error handler itself may not return a promise. \cr
     #' The work runs in another R process, on a copy of `req` and `res`:
     #' what is set on them there is lost. Return the value from the worker
     #' and set it on `req` in the main process, as below.
@@ -607,9 +606,10 @@ Routing <- R6::R6Class(
         function(route) length(route$params),
         integer(1)
       )
+      # whatever the name of a parameter, it counts for one character
       nchars <- vapply(
         routes,
-        function(route) nchar(route$pattern),
+        function(route) nchar(gsub("/:[^/]+", "/*", route$full_path)),
         integer(1)
       )
       routes[order(n_params, -nchars)]
@@ -737,8 +737,15 @@ Routing <- R6::R6Class(
         return(private$.wss_custom)
       }
 
-      if (missing(ws) && is.null(private$.wss_custom)) {
+      if (missing(ws)) {
         return(private$.wss)
+      }
+
+      if (!is.function(ws) || length(formals(ws)) < 2L) {
+        stop(
+          "`websocket` must be a function that accepts: `ws` and `message`",
+          call. = FALSE
+        )
       }
 
       private$.wss_custom <- ws
@@ -757,7 +764,7 @@ Routing <- R6::R6Class(
     .is_running = FALSE,
     .wss_custom = NULL,
     .routers = list(),
-    # what `start()` compiled from the routing tree: what the dispatcher reads
+    # what `start()` compiled from the routing tree: what mongoose is given
     .compiled = NULL,
     # Validate a Request Against Its Route's Documentation
     #
@@ -832,20 +839,8 @@ Routing <- R6::R6Class(
         return(invisible(self))
       }
 
-      if (is_path_to_pattern(use) && private$.is_router) {
-        .globals$errorLog$log(
-          "Cannot pass path to pattern converter to `Router`, only to `Ambiorix`"
-        )
-        return(invisible(self))
-      }
-
       if (is_cookie_parser(use)) {
         .globals$cookieParser <- use
-        return(invisible(self))
-      }
-
-      if (is_path_to_pattern(use)) {
-        .globals$pathToPattern <- use
         return(invisible(self))
       }
 
@@ -897,6 +892,7 @@ Routing <- R6::R6Class(
             docs = NULL
           ) {
             assert_that(valid_path(path))
+            warn_regex_path(path)
             assert_that(not_missing(handler))
             assert_that(is_handler(handler))
             assert_that(is.null(docs) || is_openapi_docs(docs))
@@ -952,177 +948,56 @@ Routing <- R6::R6Class(
 
       invisible(self)
     },
-    .call = function(req) {
-      private$.dispatch(Request$new(req), Response$new(), 1L)
-    },
-    # answer with the first matching route at or after `from`; a `forward()`
-    # moves on to the next one
-    .dispatch = function(request, res, from) {
-      routes <- private$.compiled$routes
-
-      for (i in seq_along(routes)) {
-        if (
-          i < from ||
-            !grepl(routes[[i]]$pattern, request$PATH_INFO) ||
-            !request$REQUEST_METHOD %in% routes[[i]]$method
-        ) {
-          next
-        }
-
-        .globals$infoLog$log(request$REQUEST_METHOD, "on", request$PATH_INFO)
-
-        response <- private$.run(request, res, routes[[i]], 1L)
-
-        if (promises::is.promise(response)) {
-          return(
-            promises::then(
-              promise = response,
-              onFulfilled = function(response) {
-                if (is_forward(response)) {
-                  return(private$.dispatch(request, res, i + 1L))
-                }
-
-                response %response%
-                  response("Must return a response", status = 206L)
-              }
-            )
-          )
-        }
-
-        if (is_forward(response)) {
-          next
-        }
-
-        # if not a response return something that is
-        return(
-          response %response%
-            response("Must return a response", status = 206L)
-        )
+    # The steps mongoose runs before the handler of a compiled route: the
+    # middleware, the route's own middleware, the request validation, then the
+    # parameter middleware.
+    .steps = function(route) {
+      applies <- function(fn) {
+        basepath <- attr(fn, "basepath")
+        identical(route$basepath, basepath) ||
+          startsWith(route$basepath, paste0(basepath, "/"))
       }
 
-      .globals$errorLog$log(
-        request$REQUEST_METHOD,
-        "on",
-        request$PATH_INFO,
-        "- Not found"
+      params <- Filter(
+        function(param) applies(param) && param$params %in% route$params,
+        private$.compiled$params
       )
 
-      self$not_found(request, res)
+      c(
+        Filter(applies, private$.compiled$middleware),
+        route$middleware,
+        # after the middleware, so that e.g. authentication runs first
+        function(req, res) private$.validate_request(req, res, route),
+        lapply(params, function(param) {
+          function(req, res) {
+            param$handler(req, res, req$params[[param$params]], param$params)
+          }
+        })
+      )
     },
-    # run the steps of a route from step `from`: the middleware, the route's
-    # own middleware, the request validation, the parameter middleware, then
-    # the handler. A step that returns a promise pauses the rest until it
-    # resolves.
-    .run = function(request, res, route, from) {
-      middleware <- private$.compiled$middleware
-      params <- private$.compiled$params
-      basepath <- route$basepath
-      n_mid <- length(middleware)
-      n_before <- n_mid + length(route$middleware)
-      last <- n_before + length(params) + 2L
+    # Default websocket handler: hands a message to the receiver of its name
+    .wss = function(ws, message) {
+      receivers <- private$.compiled$receivers
 
-      under_router <- function(x) {
-        mid_basepath <- attr(x, "basepath")
-        identical(basepath, mid_basepath) ||
-          startsWith(basepath, paste0(mid_basepath, "/"))
+      # don't run if no receiver
+      if (!length(receivers)) {
+        return()
       }
 
-      for (k in from:last) {
-        out <- tryCatch(
-          {
-            if (k == 1L) {
-              request$params <- set_params(request$PATH_INFO, route)
-            }
+      # a text frame is a string, a binary frame is raw. the parser
+      # takes raw, so a message reads the way a request body does
+      if (is.character(message)) {
+        message <- charToRaw(message)
+      }
 
-            if (k <= n_mid) {
-              if (under_router(middleware[[k]])) {
-                middleware[[k]](request, res)
-              }
-            } else if (k <= n_before) {
-              route$middleware[[k - n_mid]](request, res)
-            } else if (k == n_before + 1L) {
-              # after the middleware, so that e.g. authentication runs first
-              private$.validate_request(request, res, route)
-            } else if (k < last) {
-              param <- params[[k - n_before - 1L]]
-              value <- request$params[[param$params]]
+      message <- get_json_parser()(message)
 
-              if (under_router(param) && !is.null(value)) {
-                param$handler(request, res, value, param$params)
-              }
-            } else {
-              route$handler(request, res)
-            }
-          },
-          error = function(error) {
-            error
-          }
-        )
-
-        if (inherits(out, "error")) {
-          return(route$error(request, res, out))
-        }
-
-        if (inherits(x = out, what = c("promise", "Future", "mirai"))) {
-          return(
-            promises::then(
-              out,
-              onFulfilled = function(value) {
-                if (k == last || is_response(value)) {
-                  return(value)
-                }
-
-                private$.run(request, res, route, k + 1L)
-              },
-              onRejected = function(error) {
-                message(conditionMessage(error))
-                .globals$errorLog$log(
-                  request$REQUEST_METHOD,
-                  "on",
-                  request$PATH_INFO,
-                  "-",
-                  "Server error"
-                )
-
-                route$error(request, res, error)
-              }
-            )
-          )
-        }
-
-        if (k == last || is_response(out)) {
-          return(out)
+      for (receiver in receivers) {
+        if (receiver$is_handler(message)) {
+          .globals$infoLog$log("Received message from websocket:", message$name)
+          return(receiver$receive(message, ws))
         }
       }
-    },
-    .wss = function(ws) {
-      .globals$wsc <- append(.globals$wsc, Websocket$new(ws))
-
-      # receive
-      ws$onMessage(function(binary, message) {
-        # don't run if no receiver
-        if (length(private$.compiled$receivers) == 0) {
-          return(NULL)
-        }
-
-        # a text frame is a string, a binary frame is raw. the parser
-        # takes raw, so a message reads the way a request body does
-        if (is.character(message)) {
-          message <- charToRaw(message)
-        }
-
-        message <- get_json_parser()(message)
-
-        for (i in seq_along(private$.compiled$receivers)) {
-          if (private$.compiled$receivers[[i]]$is_handler(message)) {
-            .globals$infoLog$log(
-              "Received message from websocket:",
-              message$name
-            )
-            return(private$.compiled$receivers[[i]]$receive(message, ws))
-          }
-        }
-      })
     },
     .make_path = function(path) {
       paste0(private$.basepath, path)

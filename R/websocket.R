@@ -71,7 +71,7 @@ WebsocketHandler <- R6::R6Class(
 #'
 #' # create websocket client from another R session:
 #' if (interactive()) {
-#'   client <- websocket::WebSocket$new("ws://127.0.0.1:8080", autoConnect = FALSE)
+#'   client <- websocket::WebSocket$new("ws://127.0.0.1:8080/ws", autoConnect = FALSE)
 #'
 #'   client$onOpen(function(event) {
 #'     cat("Connection opened\n")
@@ -101,8 +101,8 @@ Websocket <- R6::R6Class(
   public = list(
     #' @details Constructor
     #'
-    #' @param ws Websocket /// Required. \cr
-    #'   The httpuv websocket to wrap.
+    #' @param ws mongoose::Connection /// Required. \cr
+    #'   The websocket connection to wrap.
     #'
     initialize = function(ws) {
       private$.ws <- ws
@@ -121,7 +121,8 @@ Websocket <- R6::R6Class(
         message = message,
         isAmbiorix = TRUE
       )
-      private$.ws$send(serialise(message))
+      # as.character: drop the class a serialiser may leave on its JSON
+      mongoose::send(private$.ws, as.character(serialise(message)))
     },
     #' @details Print
     print = function() {
@@ -177,5 +178,5 @@ get_websocket_client_path <- function() {
 
 #' @rdname websocket_client
 get_websocket_clients <- function() {
-  return(.globals$wsc)
+  unname(.globals$wsc)
 }

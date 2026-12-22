@@ -16,30 +16,6 @@ test_that("openapi_path_params reads the path itself", {
   expect_length(openapi_path_params("/users"), 0L)
 })
 
-test_that("path params survive a custom path to pattern converter", {
-  # `Route$params` is not populated when a converter is installed: the
-  # params must come from the path itself
-  as_path_to_pattern(function(path) {
-    sprintf("^%s$", gsub(":[^/]+", "[^/]+", path))
-  })
-  on.exit(.globals$pathToPattern <- NULL)
-
-  app <- Ambiorix$new()
-  app$get(
-    "/users/:id",
-    function(req, res) res$json(list()),
-    docs = openapi_docs(summary = "Get a user")
-  )
-
-  doc <- build_openapi(app$get_routes())
-
-  params <- doc$paths[["/users/{id}"]]$get$parameters
-  expect_length(params, 1L)
-  expect_equal(params[[1]]$name, "id")
-
-  stop_all()
-})
-
 test_that("build_openapi produces a valid document", {
   app <- Ambiorix$new()
 
@@ -88,8 +64,6 @@ test_that("build_openapi produces a valid document", {
   # query param carried over
   query_param <- Filter(function(p) p$name == "verbose", op$parameters)[[1]]
   expect_equal(query_param$`in`, "query")
-
-  stop_all()
 })
 
 test_that("named schemas are hoisted into components and referenced", {
@@ -135,8 +109,6 @@ test_that("named schemas are hoisted into components and referenced", {
     "application/json"
   ]]$schema$items
   expect_equal(items, list(`$ref` = "#/components/schemas/Task"))
-
-  stop_all()
 })
 
 test_that("named schemas nested in composition keywords are hoisted", {
@@ -447,8 +419,6 @@ test_that("user-declared path params override the auto-generated defaults", {
   expect_equal(item_param$`in`, "path")
   expect_true(item_param$required)
   expect_equal(item_param$schema$type, "string")
-
-  stop_all()
 })
 
 test_that("path params matching no route token are an error", {
@@ -471,8 +441,6 @@ test_that("path params matching no route token are an error", {
   # at startup, before a request could be answered with a `400`
   app$openapi()
   expect_error(app$start(open = FALSE), "task_id")
-
-  stop_all()
 })
 
 test_that("build_openapi expands all() across verbs", {
@@ -489,8 +457,6 @@ test_that("build_openapi expands all() across verbs", {
 
   item <- doc$paths[["/thing"]]
   expect_true(all(c("get", "post", "put", "delete", "patch") %in% names(item)))
-
-  stop_all()
 })
 
 test_that("operation ids are suffixed per verb and must be unique", {
@@ -568,8 +534,6 @@ test_that("documented paths are the paths the app answers", {
     names(doc$paths),
     c("/users", "/items/{id}", "/api/status", "/health", "/")
   )
-
-  stop_all()
 })
 
 test_that("a route at a docs path is caught however it is spelled", {
@@ -582,8 +546,6 @@ test_that("a route at a docs path is caught however it is spelled", {
     private$.register_openapi_routes(),
     "Swagger UI will not be served"
   )
-
-  stop_all()
 })
 
 test_that("the docs page and the server are relative to the app", {
@@ -642,8 +604,6 @@ test_that("the docs page and the server are relative to the app", {
   # servers of the app's own are kept
   out <- built(function(app) app$openapi(servers = "https://api.example.com"))
   expect_equal(out$servers$url, "https://api.example.com")
-
-  stop_all()
 })
 
 test_that("swagger ui assets are bundled with the package", {
@@ -682,8 +642,6 @@ test_that("build_openapi handles nested routers", {
   doc <- build_openapi(routes)
 
   expect_true("/api/v1/users/{id}" %in% names(doc$paths))
-
-  stop_all()
 })
 
 test_that("path params are not duplicated across restarts", {
@@ -702,8 +660,6 @@ test_that("path params are not duplicated across restarts", {
   doc <- build_openapi(routes)
   params <- doc$paths[["/users/{id}"]]$get$parameters
   expect_length(params, 1L)
-
-  stop_all()
 })
 
 test_that("the document is built once, at startup", {
@@ -726,8 +682,6 @@ test_that("the document is built once, at startup", {
   spec <- yyjsonr::read_json_str(private$.openapi_json)
   expect_equal(spec$info$title, "Cached")
   expect_true("/users" %in% names(spec$paths))
-
-  stop_all()
 })
 
 test_that("openapi_named_schemas collects the schemas by name", {

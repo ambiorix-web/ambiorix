@@ -17,16 +17,11 @@
 #' @field HTTP_UPGRADE_INSECURE_REQUESTS Signals that server supports upgrade.
 #' @field HTTP_USER_AGENT User agent.
 #' @field SERVER_NAME Name of the server.
-#' @field httpuv.version Version of httpuv.
 #' @field PATH_INFO Path of the request.
 #' @field QUERY_STRING Query string of the request.
 #' @field REMOTE_ADDR Remote address.
 #' @field REMOTE_PORT Remote port.
 #' @field REQUEST_METHOD Method of the request, e.g.: `GET`.
-#' @field rook.errors Errors from rook.
-#' @field rook.input Rook inputs.
-#' @field rook.url_scheme Rook url scheme.
-#' @field rook.version Rook version.
 #' @field SCRIPT_NAME The initial portion of the request URL's "path" that corresponds to the application object, so that the application knows its virtual "location".  #' @field SERVER_NAME Server name.
 #' @field SERVER_PORT Server port
 #' @field CONTENT_LENGTH Size of the message body.
@@ -72,16 +67,11 @@ Request <- R6::R6Class(
     HTTP_SEC_FETCH_USER = NULL,
     HTTP_UPGRADE_INSECURE_REQUESTS = NULL,
     HTTP_USER_AGENT = NULL,
-    httpuv.version = NULL,
     PATH_INFO = NULL,
     QUERY_STRING = NULL,
     REMOTE_ADDR = NULL,
     REMOTE_PORT = NULL,
     REQUEST_METHOD = NULL,
-    rook.errors = NULL,
-    rook.input = NULL,
-    rook.url_scheme = NULL,
-    rook.version = NULL,
     SCRIPT_NAME = NULL,
     SERVER_NAME = NULL,
     SERVER_PORT = NULL,
@@ -95,44 +85,67 @@ Request <- R6::R6Class(
     cookie = list(),
     #' @details Constructor
     #'
-    #' @param req Environment /// Required. \cr
-    #'   The original request.
+    #' @param req Request /// Required. \cr
+    #'   The `mongoose::Request` to wrap.
     #'
     initialize = function(req) {
-      self$HEADERS <- as.list(req$HEADERS)
-      self$HTTP_ACCEPT <- req$HTTP_ACCEPT
-      self$HTTP_ACCEPT_ENCODING <- req$HTTP_ACCEPT_ENCODING
-      self$HTTP_ACCEPT_LANGUAGE <- req$HTTP_ACCEPT_LANGUAGE
-      self$HTTP_CACHE_CONTROL <- req$HTTP_CACHE_CONTROL
-      self$HTTP_CONNECTION <- req$HTTP_CONNECTION
-      self$HTTP_COOKIE <- req$HTTP_COOKIE
-      self$HTTP_HOST <- req$HTTP_HOST
-      self$HTTP_SEC_FETCH_DEST <- req$HTTP_SEC_FETCH_DEST
-      self$HTTP_SEC_FETCH_MODE <- req$HTTP_SEC_FETCH_MODE
-      self$HTTP_SEC_FETCH_SITE <- req$HTTP_SEC_FETCH_SITE
-      self$HTTP_SEC_FETCH_USER <- req$HTTP_SEC_FETCH_USER
-      self$HTTP_UPGRADE_INSECURE_REQUESTS <- req$HTTP_UPGRADE_INSECURE_REQUESTS
-      self$HTTP_USER_AGENT <- req$HTTP_USER_AGENT
-      self$httpuv.version <- req$httpuv.version
-      self$PATH_INFO <- req$PATH_INFO
-      self$QUERY_STRING <- req$QUERY_STRING
-      self$REMOTE_ADDR <- req$REMOTE_ADDR
-      self$REMOTE_PORT <- req$REMOTE_PORT
-      self$REQUEST_METHOD <- req$REQUEST_METHOD
-      self$rook.errors <- req$rook.errors
-      self$rook.input <- req$rook.input
-      self$rook.url_scheme <- req$rook.url_scheme
-      self$rook.version <- req$rook.version
-      self$SCRIPT_NAME <- req$SCRIPT_NAME
-      self$SERVER_NAME <- req$SERVER_NAME
-      self$SERVER_PORT <- req$SERVER_NAME
-      self$CONTENT_LENGTH <- req$CONTENT_LENGTH
-      self$CONTENT_TYPE <- req$CONTENT_TYPE
-      self$HTTP_REFERER <- req$HTTP_REFERER
-      self$body <- req
+      headers <- as.list(req@headers)
 
-      private$.parse_query_string(req$QUERY_STRING)
-      self$cookie <- .globals$cookieParser(req)
+      self$HEADERS <- headers
+      self$HTTP_ACCEPT <- headers[["accept"]]
+      self$HTTP_ACCEPT_ENCODING <- headers[["accept-encoding"]]
+      self$HTTP_ACCEPT_LANGUAGE <- headers[["accept-language"]]
+      self$HTTP_CACHE_CONTROL <- headers[["cache-control"]]
+      self$HTTP_CONNECTION <- headers[["connection"]]
+      self$HTTP_COOKIE <- headers[["cookie"]]
+      self$HTTP_HOST <- headers[["host"]]
+      self$HTTP_SEC_FETCH_DEST <- headers[["sec-fetch-dest"]]
+      self$HTTP_SEC_FETCH_MODE <- headers[["sec-fetch-mode"]]
+      self$HTTP_SEC_FETCH_SITE <- headers[["sec-fetch-site"]]
+      self$HTTP_SEC_FETCH_USER <- headers[["sec-fetch-user"]]
+      self$HTTP_UPGRADE_INSECURE_REQUESTS <- headers[[
+        "upgrade-insecure-requests"
+      ]]
+      self$HTTP_USER_AGENT <- headers[["user-agent"]]
+      self$HTTP_REFERER <- headers[["referer"]]
+      self$CONTENT_LENGTH <- headers[["content-length"]]
+      self$CONTENT_TYPE <- headers[["content-type"]]
+      self$PATH_INFO <- req@path
+      self$QUERY_STRING <- if (nzchar(req@query)) {
+        paste0("?", req@query)
+      } else {
+        ""
+      }
+      self$REMOTE_ADDR <- req@remote_addr
+      # a string, like the other fields
+      self$REMOTE_PORT <- as.character(req@remote_port)
+      self$REQUEST_METHOD <- req@method
+      self$SCRIPT_NAME <- ""
+
+      # "host:port", where an IPv6 host is itself full of colons
+      host <- headers[["host"]] %||% ""
+      port <- regmatches(host, regexpr("(?<=:)[0-9]+$", host, perl = TRUE))
+      self$SERVER_NAME <- sub(":[0-9]+$", "", host)
+      self$SERVER_PORT <- if (length(port)) port else "80"
+
+      self$body <- req
+      self$params <- lapply(req@params, function(value) {
+        value <- utils::URLdecode(value)
+        Encoding(value) <- "UTF-8"
+        value
+      })
+      self$query <- tryCatch(
+        mongoose::parse_query(req),
+        error = function(error) {
+          stop(
+            structure(
+              class = c("ambiorix_bad_request", "error", "condition"),
+              list(message = "Malformed query string", call = NULL)
+            )
+          )
+        }
+      )
+      self$cookie <- .globals$cookieParser(self)
     },
     #' @details Print
     print = function() {
@@ -154,7 +167,6 @@ Request <- R6::R6Class(
         "HTTP_UPGRADE_INSECURE_REQUESTS: {.val {self$HTTP_UPGRADE_INSECURE_REQUESTS}}"
       )
       cli::cli_li("HTTP_USER_AGENT: {.val {self$HTTP_USER_AGENT}}")
-      cli::cli_li("httpuv.version {.val {self$httpuv.version}}")
       cli::cli_li("PATH_INFO: {.val {self$PATH_INFO}}")
       cli::cli_li("QUERY_STRING: {.val {self$QUERY_STRING}}")
       cli::cli_li("REMOTE_ADDR: {.val {self$REMOTE_ADDR}}")
@@ -166,8 +178,6 @@ Request <- R6::R6Class(
       cli::cli_li("CONTENT_LENGTH: {.val {self$CONTENT_LENGTH}}")
       cli::cli_li("CONTENT_TYPE: {.val {self$CONTENT_TYPE}}")
       cli::cli_li("HTTP_REFERER: {.val {self$HTTP_REFERER}}")
-      cli::cli_li("rook.version: {.val {self$rook.version}}")
-      cli::cli_li("rook.url_scheme: {.val {self$rook.url_scheme}}")
 
       if (length(self$params)) {
         cli::cli_li("params: {.val params}")
@@ -210,57 +220,8 @@ Request <- R6::R6Class(
     parse_json = function(...) {
       parse_json(self, ...)
     }
-  ),
-  private = list(
-    .parse_query_string = function(query) {
-      if (identical(length(query), 0L)) {
-        return()
-      }
-
-      self$query <- webutils::parse_query(query)
-      invisible()
-    }
   )
 )
-
-#' Set Parameters
-#'
-#' Set the query's parameters.
-#'
-#' @param path String /// Required. \cr
-#'             Corresponds to the request's `PATH_INFO`.
-#'
-#' @param route Route /// Optional. \cr
-#'              The matched route, see `Route`. \cr
-#'              Defaults to `NULL`, which yields no parameters.
-#'
-#' @return Parameter list
-#' @keywords internal
-#' @noRd
-set_params <- function(path, route) {
-  if (!length(route$params)) {
-    return(list())
-  }
-
-  path_split <- strsplit(path, "/")[[1]]
-  path_split <- path_split[path_split != ""]
-
-  nms <- c()
-  pms <- list()
-  for (i in seq_along(path_split)) {
-    if (i > length(route$components)) {
-      break
-    }
-
-    if (route$components[[i]]$dynamic) {
-      nms <- c(nms, route$components[[i]]$name)
-      pms <- append(pms, utils::URLdecode(path_split[i]))
-    }
-  }
-
-  names(pms) <- nms
-  return(pms)
-}
 
 #' Mock Request
 #'
@@ -278,6 +239,17 @@ set_params <- function(path, route) {
 #'             Path string. \cr
 #'             Defaults to `"/"`.
 #'
+#' @param method String /// Optional. \cr
+#'               HTTP method. \cr
+#'               Defaults to `"GET"`.
+#'
+#' @param headers Named character vector /// Optional. \cr
+#'                Headers to add, or to replace the mocked ones with.
+#'
+#' @param body String or raw vector /// Optional. \cr
+#'             The request body. \cr
+#'             Defaults to `raw()`, no body.
+#'
 #' @examples
 #' mockRequest()
 #'
@@ -286,54 +258,42 @@ set_params <- function(path, route) {
 mockRequest <- function(
   cookie = "",
   query = "",
-  path = "/"
+  path = "/",
+  method = "GET",
+  headers = character(),
+  body = raw()
 ) {
-  req <- list(
-    HEADERS = list(
-      accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
-      `accept-encoding` = "gzip, deflate, br",
-      `accept-language` = "en-US,en;q=0.9",
-      connection = "keep-alive",
-      host = "localhost:13698",
-      `sec-ch-ua` = "\" Not A;Brand\";v=\"99\", \"Chromium\";v=\"99\"",
-      `sec-ch-ua-mobile` = "?0",
-      `sec-ch-ua-platform` = "\"Linux\"",
-      `sec-fetch-dest` = "document",
-      `sec-fetch-mode` = "navigate",
-      `sec-fetch-site` = "none",
-      `sec-fetch-user` = "?1",
-      `upgrade-insecure-requests` = "1",
-      `user-agent` = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0.4844.82 Safari/537.36"
-    ),
-    HTTP_COOKIE = cookie,
-    HTTP_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
-    HTTP_ACCEPT_ENCODING = "gzip, deflate, br",
-    HTTP_ACCEPT_LANGUAGE = "en-US,en;q=0.9",
-    HTTP_CONNECTION = "keep-alive",
-    HTTP_HOST = "localhost:13698",
-    HTTP_SEC_FETCH_DEST = "document",
-    HTTP_SEC_FETCH_MODE = "navigate",
-    HTTP_SEC_FETCH_SITE = "none",
-    HTTP_SEC_FETCH_USER = "?1",
-    HTTP_UPGRADE_INSECURE_REQUESTS = "1",
-    HTTP_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0.4844.82 Safari/537.36",
-    httpuv.version = structure(
-      list(c(1L, 6L, 5L)),
-      class = c("package_version", "numeric_version")
-    ),
-    PATH_INFO = path,
-    QUERY_STRING = query,
-    REMOTE_ADDR = "127.0.0.1",
-    REMOTE_PORT = "44328",
-    REQUEST_METHOD = "GET",
-    rook.errors = list(),
-    rook.input = list(),
-    rook.url_scheme = "http",
-    rook.version = "1.1-0",
-    SCRIPT_NAME = "",
-    SERVER_NAME = "127.0.0.1",
-    SERVER_PORT = "127.0.0.1"
+  mocked <- c(
+    accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
+    `accept-encoding` = "gzip, deflate, br",
+    `accept-language` = "en-US,en;q=0.9",
+    connection = "keep-alive",
+    host = "localhost:13698",
+    `sec-ch-ua` = "\" Not A;Brand\";v=\"99\", \"Chromium\";v=\"99\"",
+    `sec-ch-ua-mobile` = "?0",
+    `sec-ch-ua-platform` = "\"Linux\"",
+    `sec-fetch-dest` = "document",
+    `sec-fetch-mode` = "navigate",
+    `sec-fetch-site` = "none",
+    `sec-fetch-user` = "?1",
+    `upgrade-insecure-requests` = "1",
+    `user-agent` = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0.4844.82 Safari/537.36"
   )
 
-  Request$new(req)
+  if (nzchar(cookie)) {
+    mocked[["cookie"]] <- cookie
+  }
+  mocked[tolower(names(headers))] <- headers
+
+  Request$new(
+    mongoose::Request(
+      method = method,
+      path = path,
+      query = sub("^\\?", "", query),
+      headers = mocked,
+      body = if (is.raw(body)) body else charToRaw(body),
+      remote_addr = "127.0.0.1",
+      remote_port = 44328L
+    )
+  )
 }

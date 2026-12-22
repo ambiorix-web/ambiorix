@@ -28,33 +28,13 @@
 #' @return A `list` of key value pairs or cookie values.
 #' @export
 default_cookie_parser <- function(req) {
-  cookie_new <- list()
+  cookies <- mongoose::parse_cookies(req$body)
 
-  if (is.null(req$HTTP_COOKIE)) {
-    return(cookie_new)
-  }
-
-  if (req$HTTP_COOKIE == "") {
+  if (!length(cookies)) {
     return(list())
   }
 
-  split <- strsplit(req$HTTP_COOKIE, ";")[[1]]
-  split <- strsplit(split, "=")
-  for (i in seq_along(split)) {
-    value <- trimws(split[[i]])
-
-    if (length(value) < 2) {
-      next
-    }
-
-    if (value[1] == "") {
-      next
-    }
-
-    cookie_new[[value[1]]] <- value[2]
-  }
-
-  return(cookie_new)
+  cookies
 }
 
 #' Define a Cookie Parser

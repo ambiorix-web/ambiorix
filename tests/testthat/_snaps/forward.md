@@ -1,4 +1,4 @@
-# forward
+# forward is deprecated, once per session
 
     Code
       f

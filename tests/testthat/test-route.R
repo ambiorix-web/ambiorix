@@ -1,57 +1,66 @@
 test_that("Route", {
   r <- Route$new(path = "/:id")$compile()
 
-  expect_equal(r$pattern, "^/[^/]+$")
+  expect_equal(r$full_path, "/:id")
   expect_equal(r$params, "id")
 })
 
 test_that("Route params match one segment", {
-  r <- Route$new(path = "/users/:res")$compile()
+  app <- Ambiorix$new()
+  app$get("/users/:res", function(req, res) res$send(req$params$res))
 
-  expect_true(grepl(r$pattern, "/users/1"))
-  expect_false(grepl(r$pattern, "/users/2/3"))
-  expect_false(grepl(r$pattern, "/users/1/"))
-  expect_false(grepl(r$pattern, "/users/"))
+  status <- function(path) serve(app, mockRequest(path = path))$status
+
+  expect_equal(status("/users/1"), 200L)
+  expect_equal(status("/users/2/3"), 404L)
+  expect_equal(status("/users/1/"), 404L)
+  expect_equal(status("/users/"), 404L)
 })
 
 test_that("Route ignores a trailing slash", {
   r <- Route$new(path = "/users/:res/")$compile()
-  expect_equal(r$pattern, "^/users/[^/]+$")
+  expect_equal(r$full_path, "/users/:res")
 
   # a router's `/` route
   r <- Route$new(path = "/")$compile("/orgs/:org")
-  expect_equal(r$pattern, "^/orgs/[^/]+$")
+  expect_equal(r$full_path, "/orgs/:org")
   expect_equal(r$params, "org")
 })
 
 test_that("Route is compiled from the full path, parent included", {
   r <- Route$new(path = "/teams/:team/info")$compile("/orgs/:org")
 
-  expect_equal(r$pattern, "^/orgs/[^/]+/teams/[^/]+/info$")
+  expect_equal(r$full_path, "/orgs/:org/teams/:team/info")
   expect_equal(r$params, c("org", "team"))
-  expect_true(grepl(r$pattern, "/orgs/acme/teams/core/info"))
 
   # a static path under a dynamic parent has the parent's parameters
   r <- Route$new(path = "/info")$compile("/orgs/:org")
   expect_equal(r$params, "org")
 })
 
-test_that("Route paths are regular expressions", {
-  # an unescaped `.` matches any character
-  r <- Route$new(path = "/file.json")$compile()
-  expect_true(grepl(r$pattern, "/file.json"))
-  expect_true(grepl(r$pattern, "/fileXjson"))
+test_that("paths are matched literally", {
+  app <- Ambiorix$new()
+  app$get("/file.json", function(req, res) res$send("file"))
 
-  # escape it to match a literal dot
-  r <- Route$new(path = "/file\\.json")$compile()
-  expect_true(grepl(r$pattern, "/file.json"))
-  expect_false(grepl(r$pattern, "/fileXjson"))
+  expect_equal(serve(app, mockRequest(path = "/file.json"))$body, "file")
+  expect_equal(serve(app, mockRequest(path = "/fileXjson"))$status, 404L)
+})
 
-  # raw regex for greedy matching without a parameter
-  r <- Route$new(path = "/users/.+")$compile()
-  expect_true(grepl(r$pattern, "/users/1"))
-  expect_true(grepl(r$pattern, "/users/2/3"))
-  expect_false(grepl(r$pattern, "/users/"))
+test_that("a path written as a regular expression warns", {
+  app <- Ambiorix$new()
+  handler <- function(req, res) res$send("ok")
+
+  expect_warning(app$get("/users/.+", handler), "regular expression")
+  expect_warning(app$get("/file\\.json", handler), "regular expression")
+  expect_warning(app$get("/[a-z]", handler), "regular expression")
+  expect_no_warning(app$get("/.well-known/:file", handler))
+})
+
+test_that("params are percent-decoded", {
+  app <- Ambiorix$new()
+  app$get("/users/:name", function(req, res) res$send(req$params$name))
+
+  expect_equal(serve(app, mockRequest(path = "/users/a%20b"))$body, "a b")
 })
 
 test_that("Route params are not duplicated on repeated compile calls", {
@@ -87,14 +96,11 @@ test_that("route middleware runs for its route only, in order", {
   )
   app$get("/open", function(req, res) res$send("open"))
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-
-  expect_equal(private$.call(mockRequest(path = "/users/1")$body)$body, "user")
+  expect_equal(serve(app, mockRequest(path = "/users/1"))$body, "user")
   expect_equal(steps, c("app", "first", "second", "param", "handler"))
 
   steps <- character()
-  expect_equal(private$.call(mockRequest(path = "/open")$body)$body, "open")
+  expect_equal(serve(app, mockRequest(path = "/open"))$body, "open")
   expect_equal(steps, "app")
 })
 
@@ -114,9 +120,7 @@ test_that("route middleware can answer the request", {
     }
   )
 
-  private <- app$.__enclos_env__$private
-  private$.compile()
-  resp <- private$.call(mockRequest(path = "/admin")$body)
+  resp <- serve(app, mockRequest(path = "/admin"))
 
   expect_equal(resp$status, 401L)
   expect_equal(resp$body, "unauthorised")

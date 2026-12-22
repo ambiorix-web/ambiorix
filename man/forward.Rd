@@ -10,20 +10,28 @@ forward()
 An object of class \code{forward}.
 }
 \description{
-Makes it such that the web server skips this method and uses the next one in line instead.
+Deprecated. A request is answered by the one route that matches it:
+there is no next route to move on to.
+\itemize{
+\item In a middleware, return \code{NULL} to carry on. A middleware that returns
+\code{forward()} still does.
+\item In a handler it is an error: call the other handler instead.
+}
 }
 \examples{
 app <- Ambiorix$new()
 
-app$get("/next", function(req, res){
- forward()
+hello <- function(req, res) {
+  res$send("Hello")
+}
+
+# instead of `forward()`: call the other handler
+app$get("/next", function(req, res) {
+  hello(req, res)
 })
 
-app$get("/next", function(req, res){
- res$send("Hello")
-})
-
-if(interactive())
- app$start()
+if (interactive()) {
+  app$start()
+}
 
 }
