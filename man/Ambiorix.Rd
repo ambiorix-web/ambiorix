@@ -232,7 +232,7 @@ Defaults to the \code{ambiorix.host} option, \code{"0.0.0.0"}.}
 The port to listen on. \cr
 Defaults to the \code{ambiorix.port} option; a random port when \code{NULL}.}
       \item{\code{log}}{Logical /// Optional. \cr
-Whether to generate a log of events. \cr
+Whether to generate a log of events, see \code{\link[=log_info]{log_info()}}. \cr
 Defaults to the \code{ambiorix.logger} option, \code{TRUE}.}
     }
     \if{html}{\out{</div>}}

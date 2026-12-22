@@ -10,8 +10,6 @@ A Router object.
 Web server.
 }
 \examples{
-# log
-logger <- new_log()
 # router
 # create router
 router <- Router$new("/users")
@@ -21,7 +19,7 @@ router$get("/", function(req, res){
 })
 
 router$get("/:id", function(req, res){
- logger$log("Return user id:", req$params$id)
+ log_info("Return user", id = req$params$id)
  res$send(req$params$id)
 })
 

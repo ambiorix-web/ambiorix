@@ -196,10 +196,7 @@ openapi_validate_request <- function(
   payload <- tryCatch(
     expr = parse(),
     error = function(error) {
-      .globals$errorLog$log(
-        "Could not parse request body:",
-        conditionMessage(error)
-      )
+      log_warn("Could not parse request body", error = conditionMessage(error))
 
       error
     }

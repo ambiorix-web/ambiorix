@@ -482,7 +482,7 @@ Routing <- R6::R6Class(
       }
 
       if (private$.is_router) {
-        .globals$errorLog$log(
+        log_error(
           "Cannot pass renderer to `Router`, only to `Ambiorix`"
         )
         return(invisible(self))
@@ -826,14 +826,14 @@ Routing <- R6::R6Class(
       }
 
       if (is_cookie_parser(use) && private$.is_router) {
-        .globals$errorLog$log(
+        log_error(
           "Cannot pass cookie parser to `Router`, only to `Ambiorix`"
         )
         return(invisible(self))
       }
 
       if (is_path_to_pattern(use) && private$.is_router) {
-        .globals$errorLog$log(
+        log_error(
           "Cannot pass path to pattern converter to `Router`, only to `Ambiorix`"
         )
         return(invisible(self))
@@ -850,7 +850,7 @@ Routing <- R6::R6Class(
       }
 
       if (is_cookie_preprocessor(use) && private$.is_router) {
-        .globals$errorLog$log(
+        log_error(
           "Cannot pass cookie preprocessor to `Router`, only to `Ambiorix`"
         )
         return(invisible(self))
@@ -953,7 +953,36 @@ Routing <- R6::R6Class(
       invisible(self)
     },
     .call = function(req) {
-      private$.dispatch(Request$new(req), Response$new(), 1L)
+      start <- proc.time()[["elapsed"]]
+
+      log_request <- function(response) {
+        log_event(
+          if (response$status >= 500L) {
+            "ERROR"
+          } else if (response$status >= 400L) {
+            "WARN"
+          } else {
+            "INFO"
+          },
+          "request",
+          method = req$REQUEST_METHOD,
+          path = req$PATH_INFO,
+          status = response$status,
+          duration_ms = as.integer(
+            round((proc.time()[["elapsed"]] - start) * 1000)
+          )
+        )
+
+        response
+      }
+
+      response <- private$.dispatch(Request$new(req), Response$new(), 1L)
+
+      if (promises::is.promise(response)) {
+        return(promises::then(response, onFulfilled = log_request))
+      }
+
+      log_request(response)
     },
     # answer with the first matching route at or after `from`; a `forward()`
     # moves on to the next one
@@ -968,8 +997,6 @@ Routing <- R6::R6Class(
         ) {
           next
         }
-
-        .globals$infoLog$log(request$REQUEST_METHOD, "on", request$PATH_INFO)
 
         response <- private$.run(request, res, routes[[i]], 1L)
 
@@ -999,13 +1026,6 @@ Routing <- R6::R6Class(
             response("Must return a response", status = 206L)
         )
       }
-
-      .globals$errorLog$log(
-        request$REQUEST_METHOD,
-        "on",
-        request$PATH_INFO,
-        "- Not found"
-      )
 
       self$not_found(request, res)
     },
@@ -1060,6 +1080,12 @@ Routing <- R6::R6Class(
         )
 
         if (inherits(out, "error")) {
+          log_error(
+            conditionMessage(out),
+            method = request$REQUEST_METHOD,
+            path = request$PATH_INFO
+          )
+
           return(route$error(request, res, out))
         }
 
@@ -1075,13 +1101,10 @@ Routing <- R6::R6Class(
                 private$.run(request, res, route, k + 1L)
               },
               onRejected = function(error) {
-                message(conditionMessage(error))
-                .globals$errorLog$log(
-                  request$REQUEST_METHOD,
-                  "on",
-                  request$PATH_INFO,
-                  "-",
-                  "Server error"
+                log_error(
+                  conditionMessage(error),
+                  method = request$REQUEST_METHOD,
+                  path = request$PATH_INFO
                 )
 
                 route$error(request, res, error)
@@ -1115,10 +1138,7 @@ Routing <- R6::R6Class(
 
         for (i in seq_along(private$.compiled$receivers)) {
           if (private$.compiled$receivers[[i]]$is_handler(message)) {
-            .globals$infoLog$log(
-              "Received message from websocket:",
-              message$name
-            )
+            log_info("Websocket message", name = message$name)
             return(private$.compiled$receivers[[i]]$receive(message, ws))
           }
         }

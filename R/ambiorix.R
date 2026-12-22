@@ -52,7 +52,7 @@ Ambiorix <- R6::R6Class(
     #'   Defaults to the `ambiorix.port` option; a random port when `NULL`.
     #'
     #' @param log Logical /// Optional. \cr
-    #'   Whether to generate a log of events. \cr
+    #'   Whether to generate a log of events, see [log_info()]. \cr
     #'   Defaults to the `ambiorix.logger` option, `TRUE`.
     #'
     initialize = function(
@@ -61,9 +61,8 @@ Ambiorix <- R6::R6Class(
       log = getOption("ambiorix.logger", TRUE)
     ) {
       super$initialize()
-      .globals$infoLog$predicate <- logPredicate(log)
-      .globals$errorLog$predicate <- logPredicate(log)
-      .globals$successLog$predicate <- logPredicate(log)
+      assert_that(is_flag(log))
+      .globals$log <- log
 
       private$.host <- host
       private$.port <- get_port(host, port)
@@ -73,7 +72,6 @@ Ambiorix <- R6::R6Class(
       }
 
       self$error <- function(req, res, error) {
-        message(conditionMessage(error))
         res$status <- 500L
         res$send("500: Internal Server Error")
       }
@@ -234,7 +232,12 @@ Ambiorix <- R6::R6Class(
             }
 
             if (size > private$.limit) {
-              .globals$errorLog$log("Request size exceeded, see app$limit")
+              log_warn(
+                "Request size exceeded, see app$limit",
+                method = req$REQUEST_METHOD,
+                path = req$PATH_INFO,
+                status = 413L
+              )
 
               return(
                 response(
@@ -258,7 +261,7 @@ Ambiorix <- R6::R6Class(
 
       browser_url <- sprintf("http://%s:%s", browser_host, port)
 
-      .globals$successLog$log("Listening on", browser_url)
+      log_info(paste("Listening on", browser_url))
 
       # runs
       private$.is_running <- TRUE
@@ -557,7 +560,7 @@ Ambiorix <- R6::R6Class(
     #' Stop the webserver.
     stop = function() {
       if (!private$.is_running) {
-        .globals$errorLog$log("Server not running")
+        log_warn("Server not running")
         return(invisible())
       }
 
@@ -567,7 +570,7 @@ Ambiorix <- R6::R6Class(
       }
 
       private$.server$stop()
-      .globals$errorLog$log("Server stopped")
+      log_info("Server stopped")
 
       private$.is_running <- FALSE
 

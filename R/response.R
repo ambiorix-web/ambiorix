@@ -890,10 +890,7 @@ Response <- R6::R6Class(
         for (i in seq_along(private$.preHooks)) {
           pre_processed <- private$.preHooks[[i]](self, file_content, data, ext)
           if (!is_pre_hook(pre_processed)) {
-            message(
-              error(),
-              "Not a valid return value from pre-hook (ignoring)"
-            )
+            log_warn("Not a valid return value from pre-hook (ignoring)")
             next
           }
 
@@ -951,10 +948,7 @@ Response <- R6::R6Class(
         content <- private$.postHooks[[i]](self, file_content, ext)
 
         if (!is.character(content)) {
-          message(
-            error(),
-            "Not a character vector returned from post-hook (ignoring)"
-          )
+          log_warn("Not a character vector returned from post-hook (ignoring)")
           next
         }
 
