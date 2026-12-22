@@ -4,7 +4,11 @@
 \alias{format_log}
 \title{Format a log event}
 \usage{
-format_log(event, format = getOption("ambiorix.log.format", "pretty"))
+format_log(
+  event,
+  format = getOption("ambiorix.log.format", "pretty"),
+  colour = FALSE
+)
 }
 \arguments{
 \item{event}{Named list /// Required. \cr
@@ -13,6 +17,11 @@ The event: \code{time}, \code{level}, \code{msg} and the fields.}
 \item{format}{String /// Optional. \cr
 Either \code{"pretty"}, for people, or \code{"json"}, for machines. \cr
 Defaults to the \code{ambiorix.log.format} option, \code{"pretty"}.}
+
+\item{colour}{Logical /// Optional. \cr
+Whether to colour the level symbol in \code{"pretty"} format when
+the session supports ANSI colours. \cr
+Defaults to \code{FALSE}.}
 }
 \value{
 A string. The time is written as in RFC 3339.

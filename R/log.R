@@ -96,7 +96,7 @@ log_event <- function(level, msg, ...) {
 
   sink <- getOption(
     "ambiorix.log.sink",
-    function(event) writeLines(format_log(event))
+    function(event) writeLines(format_log(event, colour = TRUE))
   )
   sink(event)
 
@@ -115,6 +115,11 @@ log_event <- function(level, msg, ...) {
 #'               Either `"pretty"`, for people, or `"json"`, for machines. \cr
 #'               Defaults to the `ambiorix.log.format` option, `"pretty"`.
 #'
+#' @param colour Logical /// Optional. \cr
+#'               Whether to colour the level symbol in `"pretty"` format when
+#'               the session supports ANSI colours. \cr
+#'               Defaults to `FALSE`.
+#'
 #' @examples
 #' event <- log_info("Listing users", page = 2L)
 #'
@@ -126,9 +131,11 @@ log_event <- function(level, msg, ...) {
 #' @export
 format_log <- function(
   event,
-  format = getOption("ambiorix.log.format", "pretty")
+  format = getOption("ambiorix.log.format", "pretty"),
+  colour = FALSE
 ) {
   assert_that(not_missing(event))
+  assert_that(is_flag(colour))
   json <- match.arg(format, c("pretty", "json")) == "json"
 
   # `%z` is +0300, RFC 3339 wants +03:00
@@ -147,11 +154,20 @@ format_log <- function(
 
   symbol <- switch(
     EXPR = event$level,
-    DEBUG = cli::col_grey(cli::symbol$bullet),
-    INFO = cli::col_blue(cli::symbol$info),
-    WARN = cli::col_yellow(cli::symbol$warning),
-    ERROR = cli::col_red(cli::symbol$cross)
+    DEBUG = cli::symbol$bullet,
+    INFO = cli::symbol$info,
+    WARN = cli::symbol$warning,
+    ERROR = cli::symbol$cross
   )
+  if (colour && !is.null(symbol)) {
+    symbol <- switch(
+      EXPR = event$level,
+      DEBUG = cli::col_grey(symbol),
+      INFO = cli::col_blue(symbol),
+      WARN = cli::col_yellow(symbol),
+      ERROR = cli::col_red(symbol)
+    )
+  }
 
   fields <- event[setdiff(names(event), c("time", "level", "msg"))]
   values <- vapply(

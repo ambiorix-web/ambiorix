@@ -77,6 +77,25 @@ test_that("an event is formatted for people and for machines", {
   expect_output(log_info("hello"), "\"msg\":\"hello\"", fixed = TRUE)
 })
 
+test_that("`format_log()` omits ANSI colours unless requested", {
+  old <- options(cli.num_colors = 256L, cli.unicode = FALSE)
+  on.exit(options(old), add = TRUE)
+
+  event <- list(
+    time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
+    level = "WARN",
+    msg = "hello"
+  )
+
+  expect_false(cli::ansi_has_any(format_log(event)))
+  expect_true(cli::ansi_has_any(format_log(event, colour = TRUE)))
+
+  options(cli.num_colors = 1L)
+  expect_false(cli::ansi_has_any(format_log(event, colour = TRUE)))
+
+  expect_error(format_log(event, colour = "yes"), "`TRUE` or `FALSE`")
+})
+
 test_that("a request is logged once it is answered", {
   app <- Ambiorix$new()
   app$get("/", function(req, res) res$send("ok"))
