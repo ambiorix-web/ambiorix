@@ -120,6 +120,9 @@ test_that("an exact path on a router beats a token on its parent", {
 })
 
 test_that("a custom path converter receives the full path", {
+  old_path_to_pattern <- .globals$pathToPattern
+  on.exit(.globals$pathToPattern <- old_path_to_pattern, add = TRUE)
+
   seen <- NULL
   app <- Ambiorix$new()
   app$use(as_path_to_pattern(function(path) {
@@ -143,7 +146,6 @@ test_that("a custom path converter receives the full path", {
 
   expect_true("/users" %in% seen)
 
-  .globals$pathToPattern <- NULL
   stop_all()
 })
 

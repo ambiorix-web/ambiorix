@@ -266,6 +266,9 @@ test_that("openapi routes are skipped when they collide with user routes", {
 })
 
 test_that("a second start() compiles the same tree", {
+  old_log <- .globals$log
+  on.exit(.globals$log <- old_log, add = TRUE)
+
   app <- Ambiorix$new(log = FALSE)
   app$openapi()
   app$get("/", function(req, res) res$send("home"))

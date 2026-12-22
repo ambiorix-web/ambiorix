@@ -4,6 +4,8 @@ test_that("Ambiorix", {
     expr = options(AMBIORIX_SERIALISER = global_serialiser),
     add = TRUE
   )
+  old_log <- .globals$log
+  on.exit(.globals$log <- old_log, add = TRUE)
 
   # default
   app <- Ambiorix$new()
