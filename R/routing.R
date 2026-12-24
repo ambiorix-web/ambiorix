@@ -956,6 +956,9 @@ Routing <- R6::R6Class(
       start <- proc.time()[["elapsed"]]
 
       log_request <- function(response) {
+        response <- response %response%
+          response("Must return a response", status = 206L)
+
         log_event(
           if (response$status >= 500L) {
             "ERROR"
@@ -979,7 +982,20 @@ Routing <- R6::R6Class(
       response <- private$.dispatch(Request$new(req), Response$new(), 1L)
 
       if (promises::is.promise(response)) {
-        return(promises::then(response, onFulfilled = log_request))
+        return(
+          promises::then(
+            response,
+            onFulfilled = log_request,
+            onRejected = function(error) {
+              log_error(
+                conditionMessage(error),
+                method = req$REQUEST_METHOD,
+                path = req$PATH_INFO
+              )
+              log_request(response_500())
+            }
+          )
+        )
       }
 
       log_request(response)

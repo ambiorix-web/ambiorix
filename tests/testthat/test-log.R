@@ -247,3 +247,69 @@ test_that("a request is logged once it is answered", {
   })
   expect_identical(events[[1L]]$fields$status, 200L)
 })
+
+test_that("`.call()` safely logs non-response `not_found` and rejected promises", {
+  resolve <- function(promise) {
+    out <- NULL
+    promises::then(promise, function(value) out <<- value)
+    while (!later::loop_empty()) {
+      later::run_now()
+    }
+    out
+  }
+
+  # sync `not_found` returning NULL
+  app <- Ambiorix$new()
+  app$not_found <- function(req, res) NULL
+  private <- app$.__enclos_env__$private
+  private$.compile()
+
+  events <- logged(resp <- private$.call(mockRequest(path = "/nope")$body))
+  expect_true(is_response(resp))
+  expect_identical(resp$status, 206L)
+  expect_identical(events[[1L]]$fields$status, 206L)
+
+  # async `not_found` resolving to NULL
+  app$not_found <- function(req, res) promises::promise_resolve(NULL)
+  events <- logged(
+    resp <- resolve(private$.call(mockRequest(path = "/nope")$body))
+  )
+  expect_true(is_response(resp))
+  expect_identical(resp$status, 206L)
+  expect_identical(events[[1L]]$fields$status, 206L)
+
+  # async `not_found` rejecting
+  app$not_found <- function(req, res) {
+    promises::promise_reject(simpleError("missing failed"))
+  }
+  events <- logged(
+    resp <- resolve(private$.call(mockRequest(path = "/nope")$body))
+  )
+  expect_true(is_response(resp))
+  expect_identical(resp$status, 500L)
+  expect_identical(
+    vapply(events, function(e) paste(e$level, e$msg), ""),
+    c("ERROR missing failed", "ERROR request")
+  )
+  expect_identical(events[[2L]]$fields$status, 500L)
+
+  # async `error` handler rejecting
+  app2 <- Ambiorix$new()
+  app2$get("/boom", function(req, res) stop("route boom"))
+  app2$error <- function(req, res, error) {
+    promises::promise_reject(simpleError("error handler boom"))
+  }
+  private2 <- app2$.__enclos_env__$private
+  private2$.compile()
+
+  events <- logged(
+    resp <- resolve(private2$.call(mockRequest(path = "/boom")$body))
+  )
+  expect_true(is_response(resp))
+  expect_identical(resp$status, 500L)
+  expect_identical(
+    vapply(events, function(e) paste(e$level, e$msg), ""),
+    c("ERROR route boom", "ERROR error handler boom", "ERROR request")
+  )
+  expect_identical(events[[3L]]$fields$status, 500L)
+})
