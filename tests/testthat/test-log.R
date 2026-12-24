@@ -134,6 +134,50 @@ test_that("`format_log()` handles newlines, `NULL` fields and negative offsets",
   )
 })
 
+test_that("`format_log()` sanitises non-atomic and non-coercible field values", {
+  old <- options(cli.num_colors = 1L, cli.unicode = FALSE)
+  on.exit(options(old))
+
+  env <- new.env(parent = emptyenv())
+  app <- Ambiorix$new()
+  err <- simpleError("boom", call = quote(f(1)))
+  event <- list(
+    time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
+    level = "ERROR",
+    msg = "failed",
+    fields = list(
+      err = err,
+      fn = function() 1,
+      env = env,
+      app = app,
+      meta = list(id = 1L, fn = function() 2),
+      z = 1 + 2i
+    )
+  )
+
+  expect_identical(
+    format_log(event, "pretty"),
+    paste(
+      "2025-01-03 13:53:58+03:00 ERROR x failed",
+      "err=boom fn=<function> env=<environment> app=<Ambiorix>",
+      "meta={\"id\":1,\"fn\":\"<function>\"} z=1+2i"
+    )
+  )
+  expect_identical(
+    format_log(event, "json"),
+    paste0(
+      "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"ERROR\",",
+      "\"msg\":\"failed\",\"fields\":{\"err\":\"boom\",",
+      "\"fn\":\"<function>\",\"env\":\"<environment>\",",
+      "\"app\":\"<Ambiorix>\",\"meta\":{\"id\":1,\"fn\":\"<function>\"},",
+      "\"z\":\"1+2i\"}}"
+    )
+  )
+  # raw objects on `event$fields` are preserved for custom sinks
+  expect_identical(event$fields$err, err)
+  expect_identical(event$fields$env, env)
+})
+
 test_that("`format_log()` omits ANSI colours unless requested", {
   old <- options(cli.num_colors = 256L, cli.unicode = FALSE)
   on.exit(options(old), add = TRUE)

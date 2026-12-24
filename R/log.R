@@ -163,10 +163,14 @@ format_log <- function(
     )
   )
 
+  fields <- if (length(event$fields)) {
+    lapply(event$fields, sanitise_log_field)
+  } else {
+    list()
+  }
+
   if (json) {
-    if (!length(event$fields)) {
-      event$fields <- NULL
-    }
+    event$fields <- if (length(fields)) fields else NULL
     return(yyjsonr::write_json_str(event, auto_unbox = TRUE))
   }
 
@@ -187,12 +191,14 @@ format_log <- function(
     )
   }
 
-  fields <- event$fields
   values <- vapply(
     fields,
     function(value) {
       if (is.null(value)) {
         return("null")
+      }
+      if (is.list(value)) {
+        return(yyjsonr::write_json_str(value, auto_unbox = TRUE))
       }
       value <- paste(as.character(value), collapse = ",")
       if (grepl("[[:space:]=\"]", value) || !nzchar(value)) {
@@ -216,4 +222,32 @@ format_log <- function(
     ),
     collapse = " "
   )
+}
+
+#' @keywords internal
+#' @noRd
+sanitise_log_field <- function(x) {
+  if (is.null(x)) {
+    return(NULL)
+  }
+  if (is.complex(x)) {
+    return(as.character(x))
+  }
+  if (is.atomic(x)) {
+    return(x)
+  }
+  if (inherits(x, "condition")) {
+    return(conditionMessage(x))
+  }
+  if (inherits(x, "POSIXlt")) {
+    return(as.POSIXct(x))
+  }
+  if (is.data.frame(x)) {
+    x[] <- lapply(x, sanitise_log_field)
+    return(x)
+  }
+  if (!is.object(x) && is.list(x)) {
+    return(lapply(x, sanitise_log_field))
+  }
+  paste0("<", class(x)[[1L]], ">")
 }
