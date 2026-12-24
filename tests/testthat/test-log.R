@@ -15,6 +15,7 @@ test_that("an event carries its level, message and fields", {
   expect_error(log_info("hello", 2L), "must be named")
   expect_error(log_info("hello", id = 1L, id = 2L), "Duplicate field names")
   expect_error(log_info(1L), "must be a string")
+  expect_error(log_info(NA_character_), "must be a string")
 })
 
 test_that("events below the level are not logged", {
@@ -35,6 +36,14 @@ test_that("events below the level are not logged", {
 
   expect_error(
     logged(log_info("hello"), ambiorix.log.level = "LOUD"),
+    "ambiorix.log.level"
+  )
+  expect_error(
+    logged(log_info("hello"), ambiorix.log.level = c("INFO", "ERROR")),
+    "ambiorix.log.level"
+  )
+  expect_error(
+    logged(log_info("hello"), ambiorix.log.level = character()),
     "ambiorix.log.level"
   )
 })
@@ -95,6 +104,34 @@ test_that("an event is formatted for people and for machines", {
   old_format <- options(ambiorix.log.format = "json")
   on.exit(options(old_format), add = TRUE)
   expect_output(log_info("hello"), "\"msg\":\"hello\"", fixed = TRUE)
+})
+
+test_that("`format_log()` handles newlines, `NULL` fields and negative offsets", {
+  old <- options(cli.num_colors = 1L, cli.unicode = FALSE)
+  on.exit(options(old))
+
+  event <- list(
+    time = as.POSIXct("2025-01-03 13:53:58", tz = "Etc/GMT+5"),
+    level = "ERROR",
+    msg = "line1\nline2\r\nline3",
+    fields = list(missing = NULL, empty = "")
+  )
+
+  expect_identical(
+    format_log(event, "pretty"),
+    paste(
+      "2025-01-03 13:53:58-05:00 ERROR x line1\\nline2\\r\\nline3",
+      "missing=null empty=\"\""
+    )
+  )
+  expect_identical(
+    format_log(event, "json"),
+    paste0(
+      "{\"time\":\"2025-01-03T13:53:58-05:00\",\"level\":\"ERROR\",",
+      "\"msg\":\"line1\\nline2\\r\\nline3\",",
+      "\"fields\":{\"missing\":null,\"empty\":\"\"}}"
+    )
+  )
 })
 
 test_that("`format_log()` omits ANSI colours unless requested", {

@@ -75,7 +75,12 @@ log_event <- function(level, msg, ...) {
   assert_that(is_string(msg))
 
   levels <- c("DEBUG", "INFO", "WARN", "ERROR")
-  threshold <- match(getOption("ambiorix.log.level", "INFO"), levels)
+  level_opt <- getOption("ambiorix.log.level", "INFO")
+  threshold <- if (is_string(level_opt)) {
+    match(level_opt, levels)
+  } else {
+    NA_integer_
+  }
   if (is.na(threshold)) {
     stop(
       "The `ambiorix.log.level` option must be one of: ",
@@ -150,8 +155,8 @@ format_log <- function(
 
   # `%z` is +0300, RFC 3339 wants +03:00
   event$time <- sub(
-    "(\\d{2})$",
-    ":\\1",
+    "([+-]\\d{2})(\\d{2})$",
+    "\\1:\\2",
     format(
       event$time,
       if (json) "%Y-%m-%dT%H:%M:%S%z" else "%Y-%m-%d %H:%M:%S%z"
@@ -186,6 +191,9 @@ format_log <- function(
   values <- vapply(
     fields,
     function(value) {
+      if (is.null(value)) {
+        return("null")
+      }
       value <- paste(as.character(value), collapse = ",")
       if (grepl("[[:space:]=\"]", value) || !nzchar(value)) {
         value <- encodeString(value, quote = "\"")
@@ -195,12 +203,15 @@ format_log <- function(
     character(1L)
   )
 
+  msg <- gsub("\n", "\\n", event$msg, fixed = TRUE)
+  msg <- gsub("\r", "\\r", msg, fixed = TRUE)
+
   paste(
     c(
       event$time,
       formatC(event$level, width = -5L),
       symbol,
-      event$msg,
+      msg,
       if (length(fields)) paste0(names(fields), "=", values)
     ),
     collapse = " "

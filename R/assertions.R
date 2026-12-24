@@ -49,11 +49,14 @@ assertthat::on_failure(is_error_handler) <- function(call, env) {
 }
 
 is_string <- function(x) {
-  is.character(x) && length(x) == 1L
+  is.character(x) && length(x) == 1L && !is.na(x)
 }
 
 assertthat::on_failure(is_string) <- function(call, env) {
-  sprintf("`%s` must be a string (character of length 1)", deparse(call$x))
+  sprintf(
+    "`%s` must be a string (non-NA character of length 1)",
+    deparse(call$x)
+  )
 }
 
 is_flag <- function(x) {
