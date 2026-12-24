@@ -176,7 +176,7 @@ Ambiorix <- R6::R6Class(
       open = interactive()
     ) {
       if (private$.is_running) {
-        cli::cli_alert_warning("Server is already running")
+        log_warn("Server is already running")
         return()
       }
       if (is.null(port)) {
@@ -254,7 +254,7 @@ Ambiorix <- R6::R6Class(
 
       browser_url <- sprintf("http://%s:%s", browser_host, port)
 
-      log_info(paste("Listening on", browser_url))
+      log_info("Listening", url = browser_url)
 
       # runs
       private$.is_running <- TRUE
@@ -780,13 +780,12 @@ Ambiorix <- R6::R6Class(
         existing_paths
 
       if (taken[[1]]) {
-        cli::cli_alert_warning(
+        log_warn(
           paste(
-            "Route {.val {spec_path}} is already registered:",
-            "the OpenAPI document will not be served.",
-            "Use the {.code spec_path} argument of {.code app$openapi()}",
-            "to serve it at another path."
-          )
+            "OpenAPI document route already registered;",
+            "use `spec_path` in `app$openapi()` to change it"
+          ),
+          path = spec_path
         )
       } else {
         self$get(spec_path, function(req, res) {
@@ -796,13 +795,12 @@ Ambiorix <- R6::R6Class(
       }
 
       if (taken[[2]]) {
-        cli::cli_alert_warning(
+        log_warn(
           paste(
-            "Route {.val {ui_path}} is already registered:",
-            "the OpenAPI Swagger UI will not be served.",
-            "Use the {.code ui_path} argument of {.code app$openapi()}",
-            "to serve it at another path."
-          )
+            "OpenAPI Swagger UI route already registered;",
+            "use `ui_path` in `app$openapi()` to change it"
+          ),
+          path = ui_path
         )
       } else {
         self$get(ui_path, function(req, res) {
@@ -812,13 +810,12 @@ Ambiorix <- R6::R6Class(
 
       assets_uri <- sub("^/+", "", assets_path)
       if (assets_uri %in% names(private$.static)) {
-        cli::cli_alert_warning(
+        log_warn(
           paste(
-            "Static directory {.val {assets_path}} is already registered:",
-            "the Swagger UI assets will not be served.",
-            "Use the {.code assets_path} argument of {.code app$openapi()}",
-            "to serve them at another path."
-          )
+            "Swagger UI static directory already registered;",
+            "use `assets_path` in `app$openapi()` to change it"
+          ),
+          path = assets_path
         )
       } else {
         self$static(

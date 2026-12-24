@@ -578,10 +578,11 @@ test_that("a route at a docs path is caught however it is spelled", {
   app$openapi()
 
   private <- environment(app$openapi)$private
-  expect_message(
-    private$.register_openapi_routes(),
-    "Swagger UI will not be served"
-  )
+  events <- logged(private$.register_openapi_routes())
+  expect_length(events, 1L)
+  expect_identical(events[[1L]]$level, "WARN")
+  expect_match(events[[1L]]$msg, "Swagger UI route already registered")
+  expect_identical(events[[1L]]$fields$path, "/docs")
 
   stop_all()
 })
