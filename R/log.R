@@ -108,7 +108,10 @@ log_event <- function(level, msg, ...) {
 
   sink <- getOption(
     "ambiorix.log.sink",
-    function(event) writeLines(format_log(event, colour = TRUE))
+    function(event) {
+      writeLines(format_log(event, colour = TRUE))
+      flush(stdout())
+    }
   )
   sink(event)
 
