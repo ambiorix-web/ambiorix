@@ -61,7 +61,7 @@ test_that("an event is formatted for people and for machines", {
   on.exit(options(old))
 
   event <- list(
-    time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
+    time = as.POSIXct("2025-01-03 13:53:58.125", tz = "Africa/Nairobi"),
     level = "WARN",
     msg = "request",
     fields = list(
@@ -76,14 +76,14 @@ test_that("an event is formatted for people and for machines", {
   expect_identical(
     format_log(event, "pretty"),
     paste(
-      "2025-01-03 13:53:58+03:00 WARN  ! request",
+      "2025-01-03 13:53:58.125+03:00 WARN  ! request",
       "path=/members/1 status=404 note=\"not here\" time=42 level=L2"
     )
   )
   expect_identical(
     format_log(event, "json"),
     paste0(
-      "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"WARN\",",
+      "{\"time\":\"2025-01-03T13:53:58.125+03:00\",\"level\":\"WARN\",",
       "\"msg\":\"request\",\"fields\":{\"path\":\"/members/1\",\"status\":404,",
       "\"note\":\"not here\",\"time\":42,\"level\":\"L2\"}}"
     )
@@ -97,7 +97,7 @@ test_that("an event is formatted for people and for machines", {
   )
   expect_identical(
     format_log(bare, "json"),
-    "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"INFO\",\"msg\":\"hello\"}"
+    "{\"time\":\"2025-01-03T13:53:58.000+03:00\",\"level\":\"INFO\",\"msg\":\"hello\"}"
   )
 
   old_format <- options(ambiorix.log.format = "json")
@@ -119,14 +119,14 @@ test_that("`format_log()` handles newlines, `NULL` fields and negative offsets",
   expect_identical(
     format_log(event, "pretty"),
     paste(
-      "2025-01-03 13:53:58-05:00 ERROR x line1\\nline2\\r\\nline3",
+      "2025-01-03 13:53:58.000-05:00 ERROR x line1\\nline2\\r\\nline3",
       "missing=null empty=\"\""
     )
   )
   expect_identical(
     format_log(event, "json"),
     paste0(
-      "{\"time\":\"2025-01-03T13:53:58-05:00\",\"level\":\"ERROR\",",
+      "{\"time\":\"2025-01-03T13:53:58.000-05:00\",\"level\":\"ERROR\",",
       "\"msg\":\"line1\\nline2\\r\\nline3\",",
       "\"fields\":{\"missing\":null,\"empty\":\"\"}}"
     )
@@ -157,7 +157,7 @@ test_that("`format_log()` sanitises non-atomic and non-coercible field values", 
   expect_identical(
     format_log(event, "pretty"),
     paste(
-      "2025-01-03 13:53:58+03:00 ERROR x failed",
+      "2025-01-03 13:53:58.000+03:00 ERROR x failed",
       "err=boom fn=<function> env=<environment> app=<Ambiorix>",
       "meta={\"id\":1,\"fn\":\"<function>\"} z=1+2i"
     )
@@ -165,7 +165,7 @@ test_that("`format_log()` sanitises non-atomic and non-coercible field values", 
   expect_identical(
     format_log(event, "json"),
     paste0(
-      "{\"time\":\"2025-01-03T13:53:58+03:00\",\"level\":\"ERROR\",",
+      "{\"time\":\"2025-01-03T13:53:58.000+03:00\",\"level\":\"ERROR\",",
       "\"msg\":\"failed\",\"fields\":{\"err\":\"boom\",",
       "\"fn\":\"<function>\",\"env\":\"<environment>\",",
       "\"app\":\"<Ambiorix>\",\"meta\":{\"id\":1,\"fn\":\"<function>\"},",

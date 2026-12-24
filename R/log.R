@@ -156,7 +156,7 @@ format_log <- function(
     "\\1:\\2",
     format(
       event$time,
-      if (json) "%Y-%m-%dT%H:%M:%S%z" else "%Y-%m-%d %H:%M:%S%z"
+      if (json) "%Y-%m-%dT%H:%M:%OS3%z" else "%Y-%m-%d %H:%M:%OS3%z"
     )
   )
 
