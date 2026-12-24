@@ -51,18 +51,11 @@ Ambiorix <- R6::R6Class(
     #'   The port to listen on. \cr
     #'   Defaults to the `ambiorix.port` option; a random port when `NULL`.
     #'
-    #' @param log Logical /// Optional. \cr
-    #'   Whether to generate a log of events, see [log_info()]. \cr
-    #'   Defaults to the `ambiorix.logger` option, `TRUE`.
-    #'
     initialize = function(
       host = getOption("ambiorix.host", "0.0.0.0"),
-      port = getOption("ambiorix.port", NULL),
-      log = getOption("ambiorix.logger", TRUE)
+      port = getOption("ambiorix.port", NULL)
     ) {
       super$initialize()
-      assert_that(is_flag(log))
-      .globals$log <- log
 
       private$.host <- host
       private$.port <- get_port(host, port)

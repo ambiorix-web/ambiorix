@@ -2,7 +2,6 @@
 .cache_tmpls <- new.env(hash = TRUE)
 
 .onLoad <- function(libname, pkgname) {
-  .globals$log <- TRUE
   .globals$cookieParser <- default_cookie_parser
   .globals$pathToPattern <- NULL
   .globals$cookiePreprocessors <- list()

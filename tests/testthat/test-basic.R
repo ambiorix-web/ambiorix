@@ -4,8 +4,6 @@ test_that("Ambiorix", {
     expr = options(AMBIORIX_SERIALISER = global_serialiser),
     add = TRUE
   )
-  old_log <- .globals$log
-  on.exit(.globals$log <- old_log, add = TRUE)
 
   # default
   app <- Ambiorix$new()
@@ -21,8 +19,7 @@ test_that("Ambiorix", {
   # set
   app <- Ambiorix$new(
     port = 8080L,
-    host = "127.0.0.1",
-    log = FALSE
+    host = "127.0.0.1"
   )
 
   app$static("www")

@@ -12,14 +12,11 @@
 #'
 #' @section Options:
 #' - `ambiorix.log.level`: the lowest level to log, one of `"DEBUG"`,
-#'   `"INFO"` (default), `"WARN"` or `"ERROR"`.
+#'   `"INFO"` (default), `"WARN"`, `"ERROR"` or `"OFF"`.
 #' - `ambiorix.log.format`: how an event is printed, `"pretty"` (default) or
 #'   `"json"`, see [format_log()].
 #' - `ambiorix.log.sink`: a function that accepts an event and writes it
 #'   somewhere. Defaults to printing the event formatted by [format_log()].
-#'
-#' Nothing is logged by an application created with
-#' `Ambiorix$new(log = FALSE)`.
 #'
 #' @examples
 #' log_info("Listing users")
@@ -74,7 +71,7 @@ log_event <- function(level, msg, ...) {
   assert_that(not_missing(msg))
   assert_that(is_string(msg))
 
-  levels <- c("DEBUG", "INFO", "WARN", "ERROR")
+  levels <- c("DEBUG", "INFO", "WARN", "ERROR", "OFF")
   level_opt <- getOption("ambiorix.log.level", "INFO")
   threshold <- if (is_string(level_opt)) {
     match(level_opt, levels)
@@ -88,7 +85,7 @@ log_event <- function(level, msg, ...) {
     )
   }
 
-  if (!.globals$log || match(level, levels) < threshold) {
+  if (match(level, levels) < threshold) {
     return(invisible())
   }
 

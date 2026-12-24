@@ -48,13 +48,12 @@ test_that("events below the level are not logged", {
   )
 })
 
-test_that("nothing is logged by an app created with `log = FALSE`", {
-  on.exit(.globals$log <- TRUE)
-
-  Ambiorix$new(log = FALSE)
-  expect_length(logged(log_error("hidden")), 0L)
-
-  expect_error(Ambiorix$new(log = "no"), "`TRUE` or `FALSE`")
+test_that("nothing is logged when `ambiorix.log.level` is `OFF`", {
+  events <- logged(
+    expect_null(log_error("hidden")),
+    ambiorix.log.level = "OFF"
+  )
+  expect_length(events, 0L)
 })
 
 test_that("an event is formatted for people and for machines", {

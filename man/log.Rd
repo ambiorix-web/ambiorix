@@ -36,15 +36,12 @@ the server share a format and a destination.
 
 \itemize{
 \item \code{ambiorix.log.level}: the lowest level to log, one of \code{"DEBUG"},
-\code{"INFO"} (default), \code{"WARN"} or \code{"ERROR"}.
+\code{"INFO"} (default), \code{"WARN"}, \code{"ERROR"} or \code{"OFF"}.
 \item \code{ambiorix.log.format}: how an event is printed, \code{"pretty"} (default) or
 \code{"json"}, see \code{\link[=format_log]{format_log()}}.
 \item \code{ambiorix.log.sink}: a function that accepts an event and writes it
 somewhere. Defaults to printing the event formatted by \code{\link[=format_log]{format_log()}}.
 }
-
-Nothing is logged by an application created with
-\code{Ambiorix$new(log = FALSE)}.
 }
 
 \examples{

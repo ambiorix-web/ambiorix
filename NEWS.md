@@ -63,10 +63,12 @@
   `ambiorix.cookie.samesite` option. It used to read the misspelled
   `ambiorix.cookie.savesite`, which is no longer read.
 - Logging is rewritten and no longer uses the log package: `new_log()`,
-  `set_log_info()`, `set_log_success()` and `set_log_error()` are gone.
-  Log with `log_debug()`, `log_info()`, `log_warn()` and `log_error()`,
-  and send the log elsewhere with the `ambiorix.log.sink` option. A line
-  starts with the time, written as in RFC 3339, then the level:
+  `set_log_info()`, `set_log_success()`, `set_log_error()`, `Ambiorix$new()`'s
+  `log` argument and the `ambiorix.logger` option are gone. Log with
+  `log_debug()`, `log_info()`, `log_warn()` and `log_error()`, disable logging
+  with `options(ambiorix.log.level = "OFF")`, and send the log elsewhere with
+  the `ambiorix.log.sink` option. A line starts with the time, written as in
+  RFC 3339, then the level:
   `2025-01-03 13:53:58+03:00 WARN  ⚠ request path=/ status=404`, where it
   read `✖ 03-01-2025 13:53:58 GET on / - Not found`.
 - A request is logged once, when it is answered, with its `method`,
