@@ -44,30 +44,30 @@
 #' @name log
 #' @export
 log_debug <- function(msg, ...) {
-  log_event("DEBUG", msg, ...)
+  log_event("DEBUG", msg, list(...))
 }
 
 #' @rdname log
 #' @export
 log_info <- function(msg, ...) {
-  log_event("INFO", msg, ...)
+  log_event("INFO", msg, list(...))
 }
 
 #' @rdname log
 #' @export
 log_warn <- function(msg, ...) {
-  log_event("WARN", msg, ...)
+  log_event("WARN", msg, list(...))
 }
 
 #' @rdname log
 #' @export
 log_error <- function(msg, ...) {
-  log_event("ERROR", msg, ...)
+  log_event("ERROR", msg, list(...))
 }
 
 #' @keywords internal
 #' @noRd
-log_event <- function(level, msg, ...) {
+log_event <- function(level, msg, fields = list()) {
   assert_that(not_missing(msg))
   assert_that(is_string(msg))
 
@@ -89,7 +89,6 @@ log_event <- function(level, msg, ...) {
     return(invisible())
   }
 
-  fields <- list(...)
   if (sum(nzchar(names(fields))) != length(fields)) {
     stop("Every field passed in `...` must be named")
   }

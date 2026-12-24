@@ -14,8 +14,19 @@ test_that("an event carries its level, message and fields", {
 
   expect_error(log_info("hello", 2L), "must be named")
   expect_error(log_info("hello", id = 1L, id = 2L), "Duplicate field names")
+  expect_error(log_info(), "Missing msg")
   expect_error(log_info(1L), "must be a string")
   expect_error(log_info(NA_character_), "must be a string")
+
+  # field names that match `log_event()` parameters do not collide
+  events <- logged(
+    out <- log_info("Query done", time = 0.5, level = "L2", fields = 1L)
+  )
+  expect_identical(out$level, "INFO")
+  expect_identical(
+    out$fields,
+    list(time = 0.5, level = "L2", fields = 1L)
+  )
 })
 
 test_that("events below the level are not logged", {

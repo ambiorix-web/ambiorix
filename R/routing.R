@@ -968,11 +968,13 @@ Routing <- R6::R6Class(
             "INFO"
           },
           "request",
-          method = req$REQUEST_METHOD,
-          path = req$PATH_INFO,
-          status = response$status,
-          duration_ms = as.integer(
-            round((proc.time()[["elapsed"]] - start) * 1000)
+          list(
+            method = req$REQUEST_METHOD,
+            path = req$PATH_INFO,
+            status = response$status,
+            duration_ms = as.integer(
+              round((proc.time()[["elapsed"]] - start) * 1000)
+            )
           )
         )
 
