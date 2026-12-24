@@ -230,10 +230,11 @@ test_that("a request is logged once it is answered", {
     c(
       "INFO request / 200",
       "WARN request /nope 404",
-      "ERROR boom /error ",
+      "ERROR Request error /error ",
       "ERROR request /error 500"
     )
   )
+  expect_identical(events[[3L]]$fields$error, "boom")
   expect_identical(events[[1L]]$fields$method, "GET")
   expect_true(is.integer(events[[1L]]$fields$duration_ms))
 
@@ -288,8 +289,9 @@ test_that("`.call()` safely logs non-response `not_found` and rejected promises"
   expect_identical(resp$status, 500L)
   expect_identical(
     vapply(events, function(e) paste(e$level, e$msg), ""),
-    c("ERROR missing failed", "ERROR request")
+    c("ERROR Request error", "ERROR request")
   )
+  expect_identical(events[[1L]]$fields$error, "missing failed")
   expect_identical(events[[2L]]$fields$status, 500L)
 
   # async `error` handler rejecting
@@ -308,7 +310,9 @@ test_that("`.call()` safely logs non-response `not_found` and rejected promises"
   expect_identical(resp$status, 500L)
   expect_identical(
     vapply(events, function(e) paste(e$level, e$msg), ""),
-    c("ERROR route boom", "ERROR error handler boom", "ERROR request")
+    c("ERROR Request error", "ERROR Request error", "ERROR request")
   )
+  expect_identical(events[[1L]]$fields$error, "route boom")
+  expect_identical(events[[2L]]$fields$error, "error handler boom")
   expect_identical(events[[3L]]$fields$status, 500L)
 })

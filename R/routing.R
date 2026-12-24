@@ -988,9 +988,10 @@ Routing <- R6::R6Class(
             onFulfilled = log_request,
             onRejected = function(error) {
               log_error(
-                conditionMessage(error),
+                "Request error",
                 method = req$REQUEST_METHOD,
-                path = req$PATH_INFO
+                path = req$PATH_INFO,
+                error = conditionMessage(error)
               )
               log_request(response_500())
             }
@@ -1097,9 +1098,10 @@ Routing <- R6::R6Class(
 
         if (inherits(out, "error")) {
           log_error(
-            conditionMessage(out),
+            "Request error",
             method = request$REQUEST_METHOD,
-            path = request$PATH_INFO
+            path = request$PATH_INFO,
+            error = conditionMessage(out)
           )
 
           return(route$error(request, res, out))
@@ -1118,9 +1120,10 @@ Routing <- R6::R6Class(
               },
               onRejected = function(error) {
                 log_error(
-                  conditionMessage(error),
+                  "Request error",
                   method = request$REQUEST_METHOD,
-                  path = request$PATH_INFO
+                  path = request$PATH_INFO,
+                  error = conditionMessage(error)
                 )
 
                 route$error(request, res, error)
