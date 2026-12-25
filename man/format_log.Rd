@@ -19,7 +19,7 @@ Either \code{"pretty"}, for people, or \code{"json"}, for machines. \cr
 Defaults to the \code{ambiorix.log.format} option, \code{"pretty"}.}
 
 \item{colour}{Logical /// Optional. \cr
-Whether to colour the level symbol in \code{"pretty"} format when
+Whether to colour the level in \code{"pretty"} format when
 the session supports ANSI colours. \cr
 Defaults to \code{FALSE}.}
 }

@@ -130,7 +130,7 @@ log_event <- function(level, msg, fields = list()) {
 #'               Defaults to the `ambiorix.log.format` option, `"pretty"`.
 #'
 #' @param colour Logical /// Optional. \cr
-#'               Whether to colour the level symbol in `"pretty"` format when
+#'               Whether to colour the level in `"pretty"` format when
 #'               the session supports ANSI colours. \cr
 #'               Defaults to `FALSE`.
 #'
@@ -173,20 +173,15 @@ format_log <- function(
     return(yyjsonr::write_json_str(event, auto_unbox = TRUE))
   }
 
-  symbol <- switch(
-    EXPR = event$level,
-    DEBUG = cli::symbol$bullet,
-    INFO = cli::symbol$info,
-    WARN = cli::symbol$warning,
-    ERROR = cli::symbol$cross
-  )
-  if (colour && !is.null(symbol)) {
-    symbol <- switch(
+  level <- formatC(event$level, width = -5L)
+  if (colour) {
+    level <- switch(
       EXPR = event$level,
-      DEBUG = cli::col_grey(symbol),
-      INFO = cli::col_blue(symbol),
-      WARN = cli::col_yellow(symbol),
-      ERROR = cli::col_red(symbol)
+      DEBUG = cli::col_magenta(level),
+      INFO = cli::col_blue(level),
+      WARN = cli::col_yellow(level),
+      ERROR = cli::col_red(level),
+      level
     )
   }
 
@@ -214,8 +209,7 @@ format_log <- function(
   paste(
     c(
       event$time,
-      formatC(event$level, width = -5L),
-      symbol,
+      level,
       msg,
       if (length(fields)) paste0(names(fields), "=", values)
     ),

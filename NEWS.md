@@ -69,7 +69,7 @@
   with `options(ambiorix.log.level = "OFF")`, and send the log elsewhere with
   the `ambiorix.log.sink` option. A line starts with the time, written as in
   RFC 3339, then the level:
-  `2025-01-03 13:53:58.125+03:00 WARN  ⚠ request path=/ status=404`, where it
+  `2025-01-03 13:53:58.125+03:00 WARN  request path=/ status=404`, where it
   read `✖ 03-01-2025 13:53:58 GET on / - Not found`.
 - A request is logged once, when it is answered, with its `method`,
   `path`, `status` and `duration_ms`. It used to be logged when it

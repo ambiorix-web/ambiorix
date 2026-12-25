@@ -68,7 +68,7 @@ test_that("nothing is logged when `ambiorix.log.level` is `OFF`", {
 })
 
 test_that("an event is formatted for people and for machines", {
-  old <- options(cli.num_colors = 1L, cli.unicode = FALSE)
+  old <- options(cli.num_colors = 1L)
   on.exit(options(old))
 
   event <- list(
@@ -87,7 +87,7 @@ test_that("an event is formatted for people and for machines", {
   expect_identical(
     format_log(event, "pretty"),
     paste(
-      "2025-01-03 13:53:58.125+03:00 WARN  ! request",
+      "2025-01-03 13:53:58.125+03:00 WARN  request",
       "path=/members/1 status=404 note=\"not here\" time=42 level=L2"
     )
   )
@@ -117,7 +117,7 @@ test_that("an event is formatted for people and for machines", {
 })
 
 test_that("`format_log()` handles newlines, `NULL` fields and negative offsets", {
-  old <- options(cli.num_colors = 1L, cli.unicode = FALSE)
+  old <- options(cli.num_colors = 1L)
   on.exit(options(old))
 
   event <- list(
@@ -130,7 +130,7 @@ test_that("`format_log()` handles newlines, `NULL` fields and negative offsets",
   expect_identical(
     format_log(event, "pretty"),
     paste(
-      "2025-01-03 13:53:58.000-05:00 ERROR x line1\\nline2\\r\\nline3",
+      "2025-01-03 13:53:58.000-05:00 ERROR line1\\nline2\\r\\nline3",
       "missing=null empty=\"\""
     )
   )
@@ -145,7 +145,7 @@ test_that("`format_log()` handles newlines, `NULL` fields and negative offsets",
 })
 
 test_that("`format_log()` sanitises non-atomic and non-coercible field values", {
-  old <- options(cli.num_colors = 1L, cli.unicode = FALSE)
+  old <- options(cli.num_colors = 1L)
   on.exit(options(old))
 
   env <- new.env(parent = emptyenv())
@@ -168,7 +168,7 @@ test_that("`format_log()` sanitises non-atomic and non-coercible field values", 
   expect_identical(
     format_log(event, "pretty"),
     paste(
-      "2025-01-03 13:53:58.000+03:00 ERROR x failed",
+      "2025-01-03 13:53:58.000+03:00 ERROR failed",
       "err=boom fn=<function> env=<environment> app=<Ambiorix>",
       "meta={\"id\":1,\"fn\":\"<function>\"} z=1+2i"
     )
@@ -189,7 +189,7 @@ test_that("`format_log()` sanitises non-atomic and non-coercible field values", 
 })
 
 test_that("`format_log()` omits ANSI colours unless requested", {
-  old <- options(cli.num_colors = 256L, cli.unicode = FALSE)
+  old <- options(cli.num_colors = 256L)
   on.exit(options(old), add = TRUE)
 
   event <- list(
