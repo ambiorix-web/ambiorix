@@ -465,7 +465,10 @@ test_that("the `error` field only takes an error handler", {
   app <- Ambiorix$new()
   default <- app$error
   expect_error(app$error <- "notfn", "`error` must be a function")
-  expect_error(app$error <- function(req, res) NULL, "`error` must be a function")
+  expect_error(
+    app$error <- function(req, res) NULL,
+    "`error` must be a function"
+  )
   expect_error(app$error <- NULL, "`error` must be a function")
   expect_identical(app$error, default)
 

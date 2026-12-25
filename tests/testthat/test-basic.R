@@ -19,8 +19,7 @@ test_that("Ambiorix", {
   # set
   app <- Ambiorix$new(
     port = 8080L,
-    host = "127.0.0.1",
-    log = FALSE
+    host = "127.0.0.1"
   )
 
   app$static("www")
@@ -50,7 +49,10 @@ test_that("the `not_found` and `on_stop` fields only take functions", {
 
   default <- app$not_found
   expect_error(app$not_found <- "notfn", "`not_found` must be a function")
-  expect_error(app$not_found <- function(req) NULL, "`not_found` must be a function")
+  expect_error(
+    app$not_found <- function(req) NULL,
+    "`not_found` must be a function"
+  )
   expect_error(app$not_found <- NULL, "`not_found` must be a function")
   expect_identical(app$not_found, default)
 

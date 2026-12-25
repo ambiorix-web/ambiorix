@@ -62,9 +62,32 @@
 - `res$cookie()` reads the default of `same_site` from the
   `ambiorix.cookie.samesite` option. It used to read the misspelled
   `ambiorix.cookie.savesite`, which is no longer read.
+- Logging is rewritten and no longer uses the log package: `new_log()`,
+  `set_log_info()`, `set_log_success()`, `set_log_error()`, `Ambiorix$new()`'s
+  `log` argument and the `ambiorix.logger` option are gone. Log with
+  `log_debug()`, `log_info()`, `log_warn()` and `log_error()`, disable logging
+  with `options(ambiorix.log.level = "OFF")`, and send the log elsewhere with
+  the `ambiorix.log.sink` option. A line starts with the time, written as in
+  RFC 3339, then the level:
+  `2025-01-03 13:53:58.125+03:00 WARN  request path=/ status=404`, where it
+  read `✖ 03-01-2025 13:53:58 GET on / - Not found`.
+- A request is logged once, when it is answered, with its `method`,
+  `path`, `status` and `duration_ms`. It used to be logged when it
+  arrived, with neither status nor duration. A 4xx response is logged as
+  a warning and a 5xx as an error.
+- The default error handler no longer prints the error with `message()`:
+  an error raised by a middleware or a handler is logged as an error,
+  whichever error handler answers it.
 
 **New Features**
 
+- Structured logging: `log_debug()`, `log_info()`, `log_warn()` and
+  `log_error()` take a message and named fields, e.g.
+  `log_info("Fetching member", id = 2L)`, and are what Ambiorix itself
+  logs with. Set the lowest level logged with the `ambiorix.log.level`
+  option, and print one JSON object per line with
+  `options(ambiorix.log.format = "json")`. `format_log()` formats an
+  event either way, for use in a custom `ambiorix.log.sink`.
 - Add support for OpenAPI (Swagger) documentation,
   [pull/163](https://github.com/ambiorix-web/ambiorix/pull/163):
   - `app$openapi()` enables it. Routes registered with a `docs` argument are

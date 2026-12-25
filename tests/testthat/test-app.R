@@ -230,7 +230,11 @@ test_that("openapi assets are skipped when they collide with static dirs", {
   app$static(tempdir(), "__swagger__")
 
   private <- environment(app$openapi)$private
-  expect_message(private$.register_openapi_routes(), "already registered")
+  events <- logged(private$.register_openapi_routes())
+  expect_length(events, 1L)
+  expect_identical(events[[1L]]$level, "WARN")
+  expect_match(events[[1L]]$msg, "already registered")
+  expect_identical(events[[1L]]$fields$path, "/__swagger__")
 
   # the user-defined static directory was left untouched
   expect_equal(sum(names(private$.static) == "__swagger__"), 1L)
@@ -246,7 +250,11 @@ test_that("openapi routes are skipped when they collide with user routes", {
   app$get("/docs", function(req, res) res$send("my own docs"))
 
   private <- environment(app$openapi)$private
-  expect_message(private$.register_openapi_routes(), "already registered")
+  events <- logged(private$.register_openapi_routes())
+  expect_length(events, 1L)
+  expect_identical(events[[1L]]$level, "WARN")
+  expect_match(events[[1L]]$msg, "already registered")
+  expect_identical(events[[1L]]$fields$path, "/docs")
 
   private$.compile()
 
@@ -266,7 +274,7 @@ test_that("openapi routes are skipped when they collide with user routes", {
 })
 
 test_that("a second start() compiles the same tree", {
-  app <- Ambiorix$new(log = FALSE)
+  app <- Ambiorix$new()
   app$openapi()
   app$get("/", function(req, res) res$send("home"))
   app$use(function(req, res) NULL)

@@ -1,4 +1,14 @@
 test_that("Request cookie", {
+  old_parser <- .globals$cookieParser
+  old_preprocessors <- .globals$cookiePreprocessors
+  on.exit(
+    {
+      .globals$cookieParser <- old_parser
+      .globals$cookiePreprocessors <- old_preprocessors
+    },
+    add = TRUE
+  )
+
   # cookie set
   req <- mockRequest(
     cookie = "yummy_cookie=choco; tasty_cookie=strawberry"

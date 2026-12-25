@@ -93,7 +93,10 @@ test_that("an error in or after an async middleware is answered by the error han
     res$send(conditionMessage(error))
   }
 
-  expect_message(resp <- call_async(rejects), "boom")
+  events <- logged(resp <- call_async(rejects))
+  expect_identical(events[[1L]]$level, "ERROR")
+  expect_identical(events[[1L]]$msg, "Request error")
+  expect_identical(events[[1L]]$fields$error, "boom")
   expect_equal(resp$status, 500L)
   expect_equal(resp$body, "boom")
 

@@ -217,8 +217,7 @@ if (interactive()) {
     \if{html}{\out{<div class="r">}}
     \preformatted{Ambiorix$new(
   host = getOption("ambiorix.host", "0.0.0.0"),
-  port = getOption("ambiorix.port", NULL),
-  log = getOption("ambiorix.logger", TRUE)
+  port = getOption("ambiorix.port", NULL)
 )}
     \if{html}{\out{</div>}}
   }
@@ -231,9 +230,6 @@ Defaults to the \code{ambiorix.host} option, \code{"0.0.0.0"}.}
       \item{\code{port}}{Integer /// Optional. \cr
 The port to listen on. \cr
 Defaults to the \code{ambiorix.port} option; a random port when \code{NULL}.}
-      \item{\code{log}}{Logical /// Optional. \cr
-Whether to generate a log of events. \cr
-Defaults to the \code{ambiorix.logger} option, \code{TRUE}.}
     }
     \if{html}{\out{</div>}}
   }

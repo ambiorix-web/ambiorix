@@ -21,7 +21,6 @@ Encoding: UTF-8
 LazyData: false
 Roxygen: list(markdown = TRUE)
 Imports:
-    log,
     cli,
     glue,
     httpuv,
