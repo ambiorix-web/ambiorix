@@ -19,8 +19,8 @@ Either \code{"pretty"}, for people, or \code{"json"}, for machines. \cr
 Defaults to the \code{ambiorix.log.format} option, \code{"pretty"}.}
 
 \item{colour}{Logical /// Optional. \cr
-Whether to colour the level in \code{"pretty"} format when
-the session supports ANSI colours. \cr
+Whether to style \code{"pretty"} output with ANSI colours when
+the session supports them. \cr
 Defaults to \code{FALSE}.}
 }
 \value{

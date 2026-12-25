@@ -195,11 +195,14 @@ test_that("`format_log()` omits ANSI colours unless requested", {
   event <- list(
     time = as.POSIXct("2025-01-03 13:53:58", tz = "Africa/Nairobi"),
     level = "WARN",
-    msg = "hello"
+    msg = "hello",
+    fields = list(path = "/", status = 404L)
   )
 
   expect_false(cli::ansi_has_any(format_log(event)))
-  expect_true(cli::ansi_has_any(format_log(event, colour = TRUE)))
+  styled <- format_log(event, colour = TRUE)
+  expect_true(cli::ansi_has_any(styled))
+  expect_identical(cli::ansi_strip(styled), format_log(event))
 
   options(cli.num_colors = 1L)
   expect_false(cli::ansi_has_any(format_log(event, colour = TRUE)))

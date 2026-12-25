@@ -130,8 +130,8 @@ log_event <- function(level, msg, fields = list()) {
 #'               Defaults to the `ambiorix.log.format` option, `"pretty"`.
 #'
 #' @param colour Logical /// Optional. \cr
-#'               Whether to colour the level in `"pretty"` format when
-#'               the session supports ANSI colours. \cr
+#'               Whether to style `"pretty"` output with ANSI colours when
+#'               the session supports them. \cr
 #'               Defaults to `FALSE`.
 #'
 #' @examples
@@ -173,8 +173,10 @@ format_log <- function(
     return(yyjsonr::write_json_str(event, auto_unbox = TRUE))
   }
 
+  time <- event$time
   level <- formatC(event$level, width = -5L)
   if (colour) {
+    time <- cli::style_dim(time)
     level <- switch(
       EXPR = event$level,
       DEBUG = cli::col_magenta(level),
@@ -183,6 +185,7 @@ format_log <- function(
       ERROR = cli::col_red(level),
       level
     )
+    level <- cli::style_bold(level)
   }
 
   values <- vapply(
@@ -206,15 +209,15 @@ format_log <- function(
   msg <- gsub("\n", "\\n", event$msg, fixed = TRUE)
   msg <- gsub("\r", "\\r", msg, fixed = TRUE)
 
-  paste(
-    c(
-      event$time,
-      level,
-      msg,
-      if (length(fields)) paste0(names(fields), "=", values)
-    ),
-    collapse = " "
-  )
+  pairs <- if (length(fields)) {
+    keys <- paste0(names(fields), "=")
+    if (colour) {
+      keys <- cli::style_dim(keys)
+    }
+    paste0(keys, values)
+  }
+
+  paste(c(time, level, msg, pairs), collapse = " ")
 }
 
 #' @keywords internal
