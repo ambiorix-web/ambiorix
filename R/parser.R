@@ -23,7 +23,7 @@
 #'
 #' ### Overriding Default Parser
 #'
-#' By default, `parse_multipart()` uses [webutils::parse_http()] internally.
+#' By default, `parse_multipart()` uses ambiorix's built-in multipart parser.
 #' You can override this globally by setting the `AMBIORIX_MULTIPART_FORM_DATA_PARSER` option:
 #'
 #' ```r
@@ -243,40 +243,11 @@ parse_multipart <- function(req, ...) {
     return(NULL)
   }
 
-  default <- function(body, content_type, ...) {
-    webutils::parse_http(
-      body = body,
-      content_type = content_type,
-      ...
-    )
-  }
-
   parser <- getOption(
     x = "AMBIORIX_MULTIPART_FORM_DATA_PARSER",
-    default = default
+    default = default_multipart_parser
   )
-  parsed <- parser(body = body, content_type = req$CONTENT_TYPE, ...)
-
-  if (!identical(parser, default)) {
-    return(parsed)
-  }
-
-  raw_to_char <- function(x) rawToChar(as.raw(x))
-
-  values <- lapply(
-    X = parsed,
-    FUN = function(item) {
-      # return files as is:
-      is_file <- "filename" %in% names(item)
-      if (is_file) {
-        return(item)
-      }
-
-      raw_to_char(item[["value"]])
-    }
-  )
-
-  values
+  parser(body = body, content_type = req$CONTENT_TYPE, ...)
 }
 
 #' Parse application/x-www-form-urlencoded data
@@ -296,7 +267,8 @@ parse_multipart <- function(req, ...) {
 #'
 #' ### Overriding Default Parser
 #'
-#' By default, `parse_form_urlencoded()` uses [webutils::parse_http()].
+#' By default, `parse_form_urlencoded()` uses ambiorix's built-in URL-encoded
+#' form parser.
 #' You can override this globally by setting the `AMBIORIX_FORM_URLENCODED_PARSER` option:
 #'
 #' ```r
@@ -318,15 +290,10 @@ parse_form_urlencoded <- function(req, ...) {
     return(NULL)
   }
 
-  default <- function(body, ...) {
-    webutils::parse_http(
-      body = body,
-      content_type = "application/x-www-form-urlencoded",
-      ...
-    )
-  }
-
-  parser <- getOption(x = "AMBIORIX_FORM_URLENCODED_PARSER", default = default)
+  parser <- getOption(
+    x = "AMBIORIX_FORM_URLENCODED_PARSER",
+    default = default_form_urlencoded_parser
+  )
 
   parser(body = body, ...)
 }
@@ -483,4 +450,60 @@ default_json_parser <- function(body, ...) {
 #' @keywords internal
 get_json_parser <- function() {
   getOption(x = "AMBIORIX_JSON_PARSER", default = default_json_parser)
+}
+
+#' Parse a URL Query String or `application/x-www-form-urlencoded` Body
+#'
+#' Splits on `&`, splits each pair on the first `=`, and percent-decodes keys
+#' and values (with `+` decoded as space). Duplicate keys are preserved as
+#' repeated list entries. Implemented in C (`c_parse_query` in `src/parser.c`).
+#'
+#' @param query Character string or raw vector /// Required. \cr
+#'              The raw query string or URL-encoded form body.
+#' @param strip_leading_question Logical /// Optional. \cr
+#'                               Whether to strip a single leading `?`. \cr
+#'                               Defaults to `TRUE`.
+#'
+#' @return A named list of strings, or an empty `list()` when empty.
+#'
+#' @keywords internal
+#' @noRd
+parse_query_string <- function(query, strip_leading_question = TRUE) {
+  .Call(c_parse_query, query, isTRUE(strip_leading_question))
+}
+
+#' Default `application/x-www-form-urlencoded` Parser
+#'
+#' @param body Raw vector /// Required. \cr
+#'             The URL-encoded form body.
+#' @param ... Unused.
+#'
+#' @return A named list of strings.
+#'
+#' @keywords internal
+#' @noRd
+default_form_urlencoded_parser <- function(body, ...) {
+  .Call(c_parse_query, body, FALSE)
+}
+
+#' Default `multipart/form-data` Parser
+#'
+#' Binary-safe C parser (`c_parse_multipart` in `src/parser.c`) for RFC 7578 /
+#' RFC 2046 `multipart/form-data` bodies. File parts (those with a `filename`
+#' parameter in `Content-Disposition`) are returned as named lists with `name`,
+#' `value` (raw), `content_disposition`, `filename`, and (when sent)
+#' `content_type`. Non-file fields are returned as UTF-8 character strings.
+#'
+#' @param body Raw vector /// Required. \cr
+#'             The multipart request body.
+#' @param content_type Character string /// Required. \cr
+#'                     The request's `Content-Type` header.
+#' @param ... Unused.
+#'
+#' @return A named list of parsed fields and files.
+#'
+#' @keywords internal
+#' @noRd
+default_multipart_parser <- function(body, content_type, ...) {
+  .Call(c_parse_multipart, body, content_type)
 }

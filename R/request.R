@@ -217,7 +217,7 @@ Request <- R6::R6Class(
         return()
       }
 
-      self$query <- webutils::parse_query(query)
+      self$query <- parse_query_string(query)
       invisible()
     }
   )
