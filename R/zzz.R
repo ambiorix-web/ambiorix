@@ -1,3 +1,6 @@
+#' @useDynLib ambiorix, .registration = TRUE
+NULL
+
 .globals <- new.env(hash = TRUE)
 .cache_tmpls <- new.env(hash = TRUE)
 
