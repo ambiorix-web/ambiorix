@@ -35,7 +35,7 @@ A request with no body returns \code{NULL} without calling the parser, so an
 absent body is told apart from a form sent with no fields.
 \subsection{Overriding Default Parser}{
 
-By default, \code{parse_multipart()} uses \code{\link[webutils:parse_http]{webutils::parse_http()}} internally.
+By default, \code{parse_multipart()} uses ambiorix's built-in multipart parser.
 You can override this globally by setting the \code{AMBIORIX_MULTIPART_FORM_DATA_PARSER} option:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{options(AMBIORIX_MULTIPART_FORM_DATA_PARSER = my_custom_parser)
