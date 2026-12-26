@@ -266,7 +266,7 @@ test_that("a null inside an array is a null, whatever it parsed to", {
 
 test_that("a string that is not valid UTF-8 is reported, not thrown", {
   # what percent-decoding makes of `%ff%fe`, and of a latin1 `caf%E9`
-  bytes <- webutils::parse_query("a=%ff%fe&b=caf%E9&c=caf%C3%A9")
+  bytes <- parse_query_string("a=%ff%fe&b=caf%E9&c=caf%C3%A9")
   expect_false(validUTF8(bytes$a))
 
   # `nchar()` raises on it
@@ -304,7 +304,7 @@ test_that("a string that is not valid UTF-8 is reported, not thrown", {
 
 test_that("a path parameter the docs do not declare is checked as a string", {
   docs <- openapi_docs(summary = "No parameters declared")
-  bytes <- webutils::parse_query("a=%ff%fe")$a
+  bytes <- parse_query_string("a=%ff%fe")$a
 
   req <- mock_request(params = list(name = "ada"))
   expect_length(
@@ -1263,13 +1263,13 @@ test_that("repeated query parameters follow the parameter schema", {
     )
   )
 
-  req <- mock_request(query = webutils::parse_query("tag=a&n=1&tag=b"))
+  req <- mock_request(query = parse_query_string("tag=a&n=1&tag=b"))
   expect_length(openapi_validate_request(request = req, docs = docs), 0L)
   expect_identical(req$query$tag, c("a", "b"))
   # the other parameters keep their place
   expect_identical(names(req$query), c("tag", "n"))
 
-  req <- mock_request(query = webutils::parse_query("tag=a"))
+  req <- mock_request(query = parse_query_string("tag=a"))
   problems <- openapi_validate_request(request = req, docs = docs)
   expect_equal(paths(problems), "tag")
   expect_match(messages(problems), "at least 2 item")
@@ -1277,7 +1277,7 @@ test_that("repeated query parameters follow the parameter schema", {
   expect_identical(req$query$tag, I("a"))
 
   # a blank parameter is an absent one
-  req <- mock_request(query = webutils::parse_query("tag="))
+  req <- mock_request(query = parse_query_string("tag="))
   expect_length(openapi_validate_request(request = req, docs = docs), 0L)
 })
 
