@@ -1,5 +1,10 @@
 # ambiorix 4.0.0
 
+* Add support for the `_server.yml` deployment standard with
+  `create_server_yml()` and an internal `launch_server()` entry point.
+* Format cookie expiry dates as English HTTP dates in GMT, independent of
+  the system locale and timezone.
+
 **Breaking Changes**
 
 - `parse_json()` no longer collapses JSON into data frames or matrices:
